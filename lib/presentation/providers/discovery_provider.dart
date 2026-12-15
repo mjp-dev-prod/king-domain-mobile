@@ -87,6 +87,14 @@ final shortlistAsksProvider = FutureProvider<List<ShortlistAsk>>((ref) async {
   return [for (final a in data['asks'] as List) ShortlistAsk.fromJson(a as Map<String, dynamic>)];
 });
 
+/// The talent's Jobs tab badge: open invitations not yet applied to, and shortlist asks waiting for an answer.
+/// A failed request is a missing badge, never an error.
+final jobsTabBadgeProvider = Provider<int>((ref) {
+  final invites = ref.watch(invitationsProvider).valueOrNull?.where((i) => i.waitingOnYou).length ?? 0;
+  final asks = ref.watch(shortlistAsksProvider).valueOrNull?.where((a) => a.available == null).length ?? 0;
+  return invites + asks;
+});
+
 // ── The post-a-job form (client) ─────────────────────────
 
 /// The brief fields for a skill and type, from the server so the form always matches what it will accept.
@@ -291,3 +299,4 @@ class DiscoveryActions {
 }
 
 final discoveryActionsProvider = Provider<DiscoveryActions>((ref) => DiscoveryActions(ref));
+

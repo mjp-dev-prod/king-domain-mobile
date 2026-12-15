@@ -677,6 +677,9 @@ class InvitationItem {
   );
 
   bool get open => status == 'pending' && expiresAt.isAfter(DateTime.now());
+
+  /// Open and not yet applied to: still waiting on the talent (the Jobs tab badge and the feed's invitation row).
+  bool get waitingOnYou => open && job.applicationStatus == JobApplicationStatus.notApplied;
 }
 
 class ShortlistPromise {

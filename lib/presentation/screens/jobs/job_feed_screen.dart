@@ -139,7 +139,7 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
     final filters = ref.watch(feedFiltersProvider);
     final hub = ref.watch(skillHubProvider).valueOrNull;
     final catalog = ref.watch(skillCatalogProvider).valueOrNull;
-    final invites = ref.watch(invitationsProvider).valueOrNull?.where((i) => i.open).length ?? 0;
+    final invites = ref.watch(invitationsProvider).valueOrNull?.where((i) => i.waitingOnYou).length ?? 0;
     final asks = ref.watch(shortlistAsksProvider).valueOrNull?.where((a) => a.available == null).length ?? 0;
     bool canApply(Job j) => canApplyTo(j, hub: hub);
 

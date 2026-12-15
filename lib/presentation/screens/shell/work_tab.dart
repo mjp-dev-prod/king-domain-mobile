@@ -6,6 +6,7 @@ import '../../../core/constants/app_text_styles.dart';
 import '../../../core/formatting/currency.dart';
 import '../../../data/models/job.dart';
 import '../../providers/jobs_provider.dart';
+import '../../providers/seen_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/kd_chip.dart';
@@ -83,7 +84,11 @@ class _WorkTabState extends ConsumerState<WorkTab> {
                       child: ContractTile(
                         job: work[i],
                         forClient: false,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ContractDetailScreen(jobId: work[i].id))),
+                        onTap: () {
+                          // Opening a fresh pick is what clears its "new" from the Work badge.
+                          if (isFreshPick(work[i])) ref.read(seenProvider.notifier).markPickSeen(work[i].id);
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => ContractDetailScreen(jobId: work[i].id)));
+                        },
                       ),
                     ),
                   ),

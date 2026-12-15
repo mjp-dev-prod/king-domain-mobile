@@ -7,6 +7,7 @@ import '../../../core/formatting/currency.dart';
 import '../../../data/models/job.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/jobs_provider.dart';
+import '../../providers/seen_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/kd_layout.dart';
@@ -89,7 +90,7 @@ class ClientJobsTab extends ConsumerWidget {
           for (var i = 0; i < jobs.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: RiseIn(key: ValueKey(jobs[i].id), delay: Duration(milliseconds: 40 * i.clamp(0, 6)), child: _tile(context, jobs[i])),
+              child: RiseIn(key: ValueKey(jobs[i].id), delay: Duration(milliseconds: 40 * i.clamp(0, 6)), child: _tile(context, ref, jobs[i])),
             ),
         ],
       );
@@ -109,7 +110,7 @@ class ClientJobsTab extends ConsumerWidget {
     );
   }
 
-  Widget _tile(BuildContext context, Job job) {
+  Widget _tile(BuildContext context, WidgetRef ref, Job job) {
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     // A post a person is reading, or sent back: say so, and what to do next (D17).
     if (job.heldForScreening || job.needsChange) {
@@ -144,8 +145,13 @@ class ClientJobsTab extends ConsumerWidget {
       );
     }
     if (job.contractStatus == null) {
+      // Applicants that arrived since the client last opened this job; opening it marks them seen.
+      final fresh = newApplicants(job, ref.watch(seenProvider));
       return KdCard(
-        onTap: () => open(ApplicantsScreen(job: job)),
+        onTap: () {
+          ref.read(seenProvider.notifier).markApplicantsSeen(job.id, job.applicationCount);
+          open(ApplicantsScreen(job: job));
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -177,7 +183,7 @@ class ClientJobsTab extends ConsumerWidget {
                             ? 'Paused · ${job.applicationCount} applicant${job.applicationCount == 1 ? '' : 's'} · reopen for more'
                         : job.applicationCount == 0
                             ? 'No applicants yet'
-                            : '${job.applicationCount} applicant${job.applicationCount == 1 ? '' : 's'} · pick one',
+                            : '${job.applicationCount} applicant${job.applicationCount == 1 ? '' : 's'}${fresh > 0 && !job.closed ? ' · $fresh new' : ''} · pick one',
                     style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.w600,
                       color: job.closed || job.applicationCount == 0 ? AppColors.text3 : AppColors.primaryText,

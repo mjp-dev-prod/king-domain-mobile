@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/debug_log.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/discovery_provider.dart';
 import '../../providers/jobs_provider.dart';
 import '../../providers/push_gateway.dart';
 import '../../providers/push_service.dart';
+import '../../providers/seen_provider.dart';
 import '../../providers/skill_submissions_provider.dart';
 import '../../providers/talent_profile_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
@@ -53,8 +56,19 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !mounted) return;
-    unawaited(ref.read(jobsProvider.notifier).refresh());
+    _refreshActivity();
     _refreshSkills();
+  }
+
+  /// What other people change while this person is away: their jobs and contracts, messages, and (for a talent)
+  /// invitations and shortlist asks. The tab badges read from these, so they move without a manual refresh.
+  void _refreshActivity() {
+    kdLog('badges', 'refresh jobs, conversations${ref.read(authProvider).user?.role == 'talent' ? ', invitations, asks' : ''}');
+    unawaited(ref.read(jobsProvider.notifier).refresh());
+    ref.invalidate(conversationsProvider);
+    if (ref.read(authProvider).user?.role != 'talent') return;
+    ref.invalidate(invitationsProvider);
+    ref.invalidate(shortlistAsksProvider);
   }
 
   /// Everything a skill result changes: the skills list, each submission and its history, and the profile's badges.
@@ -93,7 +107,11 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   /// Android shows nothing itself while the app is open, so the push appears as a toast.
   void _showForeground(PushMessage m) {
     // A skill result changes screens that may already be open, so they are refreshed as the toast appears.
-    if (m.isSkill) _refreshSkills();
+    if (m.isSkill) {
+      _refreshSkills();
+    } else {
+      _refreshActivity();
+    }
     if (mounted) KdToast.show(context, '${m.title}. ${m.body}');
   }
 
@@ -130,11 +148,19 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     });
     final jobs = ref.watch(jobsProvider).valueOrNull ?? const [];
     final unread = ref.watch(unreadMessagesProvider);
+    // "New" needs a record of what was already seen; the first load on this phone is the baseline, not news.
+    final seen = ref.watch(seenProvider);
+    final loadedJobs = ref.watch(jobsProvider).valueOrNull;
+    if (seen.loaded && !seen.baselined && loadedJobs != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? ref.read(seenProvider.notifier).baseline(loadedJobs, client: isClient) : null);
+    }
+    final news = countNews(jobs, client: isClient, ownerId: user?.id, seen: seen);
 
     final List<Widget> screens;
     final List<KdTab> tabs;
     if (isClient) {
-      final needs = ClientJobsTab.mine(jobs, user?.id).where((j) => contractNeedsYou(j, forClient: true)).length;
+      // Contracts that need the client, plus applicants that arrived since the client last opened the job.
+      final needs = ClientJobsTab.mine(jobs, user?.id).where((j) => contractNeedsYou(j, forClient: true)).length + news;
       screens = [ClientJobsTab(onPostJob: () => _go(2), onBrowseTalents: () => _go(1)), const BrowseTalentsScreen(), PostJobFlow(onPosted: () => _go(0), onBrowseTalents: () => _go(1)), const MessagesScreen(), const ClientProfileTab()];
       tabs = [
         KdTab(icon: Icons.work_outline_rounded, activeIcon: Icons.work_rounded, label: 'My jobs', badge: needs),
@@ -144,10 +170,12 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         const KdTab(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
       ];
     } else {
-      final needs = WorkTab.mine(jobs).where((j) => contractNeedsYou(j, forClient: false)).length;
+      // Contracts that need the talent, plus a fresh "you were picked" not yet opened.
+      final needs = WorkTab.mine(jobs).where((j) => contractNeedsYou(j, forClient: false)).length + news;
+      final invited = ref.watch(jobsTabBadgeProvider);
       screens = [const JobFeedScreen(), WorkTab(onBrowseJobs: () => _go(0)), const MessagesScreen(), const TalentProfileTab()];
       tabs = [
-        const KdTab(icon: Icons.search_rounded, activeIcon: Icons.search_rounded, label: 'Jobs'),
+        KdTab(icon: Icons.search_rounded, activeIcon: Icons.search_rounded, label: 'Jobs', badge: invited),
         KdTab(icon: Icons.assignment_outlined, activeIcon: Icons.assignment_rounded, label: 'Work', badge: needs),
         KdTab(icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'Messages', badge: unread),
         const KdTab(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
