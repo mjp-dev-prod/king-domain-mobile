@@ -8,6 +8,7 @@ import '../../../data/api_client.dart';
 import '../../../data/models/discovery.dart';
 import '../../../data/models/job.dart';
 import '../../../data/models/skill.dart';
+import '../../providers/contract_extras_provider.dart';
 import '../../providers/discovery_provider.dart';
 import '../../providers/skills_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
@@ -165,6 +166,11 @@ class _NewShortlistScreenState extends ConsumerState<NewShortlistScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final availability = ref.watch(availabilityProvider).valueOrNull;
+    // Before the answer arrives, only One delivery (always available) is offered.
+    final shownTypes = [for (final t in _types) if (t == JobType.oneDelivery || (availability?.jobTypes[t.name] ?? false)) t];
+    if (!shownTypes.contains(_type)) _type = JobType.oneDelivery;
+    if (_currency == 'USD' && !(availability?.usd ?? false)) _currency = 'NGN';
     final catalog = ref.watch(skillCatalogProvider).valueOrNull;
     final specAsync = _skill == null ? null : ref.watch(briefSpecProvider('$_skill|${_type.name}'));
     return Scaffold(
@@ -180,19 +186,25 @@ class _NewShortlistScreenState extends ConsumerState<NewShortlistScreen> {
             for (final s in (catalog?.skills ?? const <Skill>[]).where((s) => s.open)) KdChoiceChip(label: s.label, selected: _skill == s.key, onTap: () => setState(() => _skill = s.key)),
           ]),
           const SizedBox(height: 16),
-          Text('Kind of job', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (final t in _types) KdChoiceChip(label: t.label, selected: _type == t, onTap: () => setState(() => _type = t))]),
-          const SizedBox(height: 16),
+          // Only the kinds of job that can be paid for today (GET /jobs/availability); with one, there is nothing to choose.
+          if (shownTypes.length > 1) ...[
+            Text('Kind of job', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [for (final t in shownTypes) KdChoiceChip(label: t.label, selected: _type == t, onTap: () => setState(() => _type = t))]),
+            const SizedBox(height: 16),
+          ],
           if (specAsync != null)
             specAsync.when(
               loading: () => const SkeletonCard(),
               error: (_, _) => ErrorState(message: "Couldn't load the form. Check your connection and try again.", onRetry: () async => ref.invalidate(briefSpecProvider('$_skill|${_type.name}'))),
               data: (spec) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (final f in spec.fields.where((f) => f.kind != BriefKind.milestones)) Padding(padding: const EdgeInsets.only(bottom: 12), child: BriefFieldInput(field: f, answers: _answers, onChanged: () => setState(() {}))),
-                Text('Paid in', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, children: [KdChoiceChip(label: 'Naira', selected: _currency == 'NGN', onTap: () => setState(() => _currency = 'NGN')), KdChoiceChip(label: 'Dollars', selected: _currency == 'USD', onTap: () => setState(() => _currency = 'USD'))]),
+                if (availability?.usd ?? false) ...[
+                  Text('Paid in', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [KdChoiceChip(label: 'Naira', selected: _currency == 'NGN', onTap: () => setState(() => _currency = 'NGN')), KdChoiceChip(label: 'Dollars', selected: _currency == 'USD', onTap: () => setState(() => _currency = 'USD'))]),
+                ] else
+                  Text('Paid in naira.', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 if (_type != JobType.hourly) KdTextField(controller: _price, label: _type == JobType.monthly ? 'Budget for one month' : 'Budget', keyboardType: TextInputType.number),
                 const SizedBox(height: 12),

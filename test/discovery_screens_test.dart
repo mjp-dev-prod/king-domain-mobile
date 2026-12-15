@@ -398,8 +398,19 @@ void main() {
       expect(_Actions.calls.single, contains('graphic-design'));
     });
 
+    dtest('the filter sheet offers only what can be posted today: no job types or dollars while they are switched off', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [availabilityProvider.overrideWith((ref) async => const Availability(jobTypes: {'oneDelivery': true, 'milestones': false, 'monthly': false, 'hourly': false}, usd: false))]));
+      await t.settle();
+      await t.tap(find.byTooltip('Filters'));
+      await t.settle();
+      expect(find.text('Monthly'), findsNothing);
+      expect(find.text('Dollars'), findsNothing);
+      expect(find.text('Job type'), findsNothing);
+      expect(find.text('Budget'), findsOneWidget);
+    });
+
     dtest('the filter sheet changes type and market, and Clear filters puts everything back', (t) async {
-      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen())));
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [availabilityProvider.overrideWith((ref) async => const Availability(jobTypes: {'oneDelivery': true, 'milestones': true, 'monthly': true, 'hourly': true}, usd: true))]));
       await t.settle();
       await t.tap(find.byTooltip('Filters'));
       await t.settle();

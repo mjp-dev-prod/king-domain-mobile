@@ -12,6 +12,8 @@ import '../../../data/models/job.dart';
 import '../../../data/models/skill.dart';
 import '../../../data/models/skill_submission.dart';
 import '../../providers/auth_provider.dart';
+import '../../../data/models/contract_extras.dart';
+import '../../providers/contract_extras_provider.dart';
 import '../../providers/discovery_provider.dart';
 import '../../providers/skill_submissions_provider.dart';
 import '../../providers/skills_provider.dart';
@@ -229,7 +231,7 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
                 icon: Icons.tune_rounded,
                 label: 'Filters',
                 active: filters.active.isNotEmpty,
-                onTap: () => showKdSheet(context, builder: (sheet) => FeedFilterSheet(initial: filters, onApply: (f) { _setFilters(f); Navigator.of(sheet).pop(); })),
+                onTap: () => showKdSheet(context, builder: (sheet) => Consumer(builder: (_, ref, _) => FeedFilterSheet(initial: filters, availability: ref.watch(availabilityProvider).valueOrNull, onApply: (f) { _setFilters(f); Navigator.of(sheet).pop(); }))),
               ),
             ],
           ),
@@ -379,7 +381,10 @@ class _Shortcut extends StatelessWidget {
 class FeedFilterSheet extends StatefulWidget {
   final FeedFilters initial;
   final ValueChanged<FeedFilters> onApply;
-  const FeedFilterSheet({super.key, required this.initial, required this.onApply});
+
+  /// What can be posted today. Null (not loaded) offers One delivery only.
+  final Availability? availability;
+  const FeedFilterSheet({super.key, required this.initial, required this.onApply, this.availability});
 
   @override
   State<FeedFilterSheet> createState() => _FeedFilterSheetState();
@@ -405,17 +410,22 @@ class _FeedFilterSheetState extends State<FeedFilterSheet> {
       padding: const EdgeInsets.only(top: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)), const SizedBox(height: 8), child]),
     );
+    final types = [for (final t in JobType.values) if (t == JobType.oneDelivery || (widget.availability?.jobTypes[t.name] ?? false) || _f.types.contains(t)) t];
     return KdSheetBody(
       title: 'Filter jobs',
       children: [
-        group('Job type', Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in JobType.values) KdChoiceChip(label: t.label, selected: _f.types.contains(t), onTap: () => setState(() => _f = _f.copyWith(types: _f.types.contains(t) ? ({..._f.types}..remove(t)) : {..._f.types, t}))),
-        ])),
-        group('Paid in', Wrap(spacing: 8, runSpacing: 8, children: [
-          KdChoiceChip(label: 'Any', selected: _f.market == null, onTap: () => setState(() => _f = _f.copyWith(market: null))),
-          KdChoiceChip(label: 'Naira', selected: _f.market == 'local', onTap: () => setState(() => _f = _f.copyWith(market: 'local'))),
-          KdChoiceChip(label: 'Dollars', selected: _f.market == 'international', onTap: () => setState(() => _f = _f.copyWith(market: 'international'))),
-        ])),
+        // Only kinds of job and currencies that can be posted today (GET /jobs/availability) are worth filtering by.
+        // Anything already chosen stays visible so it can be taken off.
+        if (types.length > 1)
+          group('Job type', Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in types) KdChoiceChip(label: t.label, selected: _f.types.contains(t), onTap: () => setState(() => _f = _f.copyWith(types: _f.types.contains(t) ? ({..._f.types}..remove(t)) : {..._f.types, t}))),
+          ])),
+        if (widget.availability?.usd == true || _f.market != null)
+          group('Paid in', Wrap(spacing: 8, runSpacing: 8, children: [
+            KdChoiceChip(label: 'Any', selected: _f.market == null, onTap: () => setState(() => _f = _f.copyWith(market: null))),
+            KdChoiceChip(label: 'Naira', selected: _f.market == 'local', onTap: () => setState(() => _f = _f.copyWith(market: 'local'))),
+            KdChoiceChip(label: 'Dollars', selected: _f.market == 'international', onTap: () => setState(() => _f = _f.copyWith(market: 'international'))),
+          ])),
         group('Budget', Row(children: [
           Expanded(child: KdTextField(controller: _min, label: 'From', keyboardType: TextInputType.number)),
           const SizedBox(width: 10),
