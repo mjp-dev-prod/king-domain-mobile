@@ -691,7 +691,8 @@ void main() {
     }
 
     dtest('walks type, skill, brief, price and questions to a review that states the money rules before posting', (t) async {
-      await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs()));
+      var confirmations = 0;
+      await t.pumpWidget(_app(Scaffold(body: PostJobFlow(onConfirmation: () => confirmations++)), role: 'client', extra: specs()));
       await t.settle();
       expect(find.text('What kind of job is it?'), findsOneWidget);
       expect(find.textContaining('no contests'), findsOneWidget);
@@ -728,6 +729,16 @@ void main() {
         'projectFile': true,
       }, reason: 'the fixed term is not sent: the server writes it');
       expect(find.text('A person is reading it first'), findsOneWidget, reason: 'a first post is held (D17), and the screen says so');
+      expect(confirmations, 1, reason: 'the Post tab is told, so leaving the confirmation starts a fresh post');
+    });
+
+    dtest('a typed but unsent post tells nobody it is done, so the Post tab keeps it', (t) async {
+      var confirmations = 0;
+      await t.pumpWidget(_app(Scaffold(body: PostJobFlow(onConfirmation: () => confirmations++)), role: 'client', extra: specs()));
+      await t.settle();
+      await toBrief(t);
+      await t.enterText(find.widgetWithText(TextFormField, 'Job title'), 'Logo for a bakery');
+      expect(confirmations, 0);
     });
 
     dtest('only what can be paid for is offered: with one kind of job it is chosen, the step is skipped, and dollars are not shown', (t) async {

@@ -51,7 +51,11 @@ class PostJobFlow extends ConsumerStatefulWidget {
 
   /// A post the team sent back, to change and send again.
   final Job? editing;
-  const PostJobFlow({super.key, this.onPosted, this.onBrowseTalents, this.editing});
+
+  /// The confirmation is showing: everything typed has been sent. The Post tab uses it to start afresh once the
+  /// person leaves the confirmation, instead of showing it again next time.
+  final VoidCallback? onConfirmation;
+  const PostJobFlow({super.key, this.onPosted, this.onBrowseTalents, this.editing, this.onConfirmation});
 
   @override
   ConsumerState<PostJobFlow> createState() => _PostJobFlowState();
@@ -235,6 +239,7 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
           _held = r.held;
           _doneNote = r.reason == 'flagged' ? 'It was held because it mentions payment or a program outside King Domain.' : null;
         });
+        widget.onConfirmation?.call();
       }
     } on ApiException catch (e) {
       _fail(e.message);

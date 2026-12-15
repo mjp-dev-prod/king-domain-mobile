@@ -27,6 +27,11 @@ import 'push_navigation.dart';
 import 'shell_tab.dart';
 import 'work_tab.dart';
 
+/// Whether going from tab [from] to tab [to] leaves a Post confirmation, so the next visit starts a fresh post: any
+/// other tab, or tapping Post again while on it. Never before a post was sent ([confirmed]), so typing is never lost.
+bool postTabShouldReset({required bool confirmed, required int from, required int to, required int postIndex}) =>
+    confirmed && (to != postIndex || from == postIndex);
+
 /// Post-sign-in shell with the floating tab bar (prototypes/palette-explorer.html).
 /// One app for both roles, branching on AuthUser.role (decision in
 /// docs/research/BACKEND_SPRINT_PLAN.md). Tabs keep their scroll position
@@ -42,7 +47,21 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   int _index = 0;
   final _pushSubscriptions = <StreamSubscription<PushMessage>>[];
 
-  void _go(int i) => setState(() => _index = i);
+  /// The client's Post tab is showing its confirmation. Leaving it (another tab, or tapping Post again) starts a fresh
+  /// post: a new [_postRound] gives PostJobFlow a new key, so nothing of the sent job is left in the form. Only set
+  /// after a post was sent, so a half-typed form is never thrown away.
+  bool _postConfirmed = false;
+  int _postRound = 0;
+  static const _postIndex = 2;
+
+  void _go(int i) => setState(() {
+        if (postTabShouldReset(confirmed: _postConfirmed, from: _index, to: i, postIndex: _postIndex)) {
+          kdLog('post', 'confirmation left (to tab $i from $_index): fresh post, round ${_postRound + 1}');
+          _postConfirmed = false;
+          _postRound++;
+        }
+        _index = i;
+      });
 
   @override
   void initState() {
@@ -161,7 +180,12 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     if (isClient) {
       // Contracts that need the client, plus applicants that arrived since the client last opened the job.
       final needs = ClientJobsTab.mine(jobs, user?.id).where((j) => contractNeedsYou(j, forClient: true)).length + news;
-      screens = [ClientJobsTab(onPostJob: () => _go(2), onBrowseTalents: () => _go(1)), const BrowseTalentsScreen(), PostJobFlow(onPosted: () => _go(0), onBrowseTalents: () => _go(1)), const MessagesScreen(), const ClientProfileTab()];
+      screens = [ClientJobsTab(onPostJob: () => _go(2), onBrowseTalents: () => _go(1)), const BrowseTalentsScreen(), PostJobFlow(
+          key: ValueKey('post-$_postRound'),
+          onPosted: () => _go(0),
+          onBrowseTalents: () => _go(1),
+          onConfirmation: () => setState(() => _postConfirmed = true),
+        ), const MessagesScreen(), const ClientProfileTab()];
       tabs = [
         KdTab(icon: Icons.work_outline_rounded, activeIcon: Icons.work_rounded, label: 'My jobs', badge: needs),
         const KdTab(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Talents'),
