@@ -122,8 +122,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 const SizedBox(height: 14),
                 KdTextField(
                   controller: _email,
-                  label: talent ? 'Student email' : 'Email',
-                  hintText: talent ? 'you@university.edu.ng' : 'you@company.com',
+                  // Any email works; a student one is a help, not a rule.
+                  label: 'Email',
+                  hintText: talent ? 'you@example.com' : 'you@company.com',
+                  helperText: talent ? 'Any email works. A student email (ending in .edu.ng or your school\'s) helps clients see you are a student.' : null,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,

@@ -164,8 +164,9 @@ class _ApplyScreenState extends ConsumerState<ApplyScreen> {
                   child: Row(children: [
                     Icon(_picked.contains(c.key) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: _picked.contains(c.key) ? AppColors.primaryText : AppColors.text3),
                     const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(c.title, style: AppTextStyles.title), if (c.detail.isNotEmpty) Text(c.detail, style: AppTextStyles.hint)])),
-                    const Icon(Icons.verified_outlined, size: 18, color: AppColors.ok),
+                    // "Verified" is said in words in the subtitle: a green icon on every row read as "already chosen".
+                    // Choosing is the violet check on the left, and only that.
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(c.title, style: AppTextStyles.title), Text([if (c.detail.isNotEmpty) c.detail, 'Verified work'].join(' · '), style: AppTextStyles.hint)])),
                   ]),
                 ),
               ),
