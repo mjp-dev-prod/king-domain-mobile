@@ -13,6 +13,7 @@ import '../../widgets/kit/kd_auth.dart';
 import '../../widgets/kit/kd_button.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/pressable.dart';
+import '../../widgets/kit/server_waking.dart';
 import '../profile/privacy_link.dart';
 import 'login_screen.dart';
 
@@ -35,6 +36,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String _role = 'talent';
   String? _error;
 
+  /// Waiting on the server, for the "Waking the server" note.
+  bool _busy = false;
+
+  /// The server did not answer at all: a calm note with Try again instead of an error.
+  bool _unreachable = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -46,7 +53,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _create() async {
     if (!_formKey.currentState!.validate()) throw const ShownError();
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _unreachable = false;
+      _busy = true;
+    });
     try {
       await ref.read(authProvider.notifier).signUp(
             email: _email.text.trim(),
@@ -55,8 +66,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             fullName: _name.text.trim(),
           );
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => e.status == 0 ? _unreachable = true : _error = e.message);
       throw const ShownError();
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
     // RootRouter sees the signed-in, unverified user and shows Verify email.
@@ -153,6 +166,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             ),
           ),
         ),
+        WakingNote(active: _busy, top: 14),
+        if (_unreachable && !_busy) ...[
+          const SizedBox(height: 14),
+          UnreachableNote(title: 'Couldn\'t create your account', onRetry: _create),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 14),
           NoticeCard(tone: KdTone.bad, icon: Icons.error_outline_rounded, title: 'Couldn\'t create your account', body: _error),

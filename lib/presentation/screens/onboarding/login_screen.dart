@@ -8,6 +8,7 @@ import '../../widgets/kit/kd_auth.dart';
 import '../../widgets/kit/kd_button.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/kd_toast.dart';
+import '../../widgets/kit/server_waking.dart';
 import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -25,6 +26,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   String? _error;
 
+  /// Waiting on the server, for the "Waking the server" note.
+  bool _busy = false;
+
+  /// The server did not answer at all: a calm note with Try again instead of an error.
+  bool _unreachable = false;
+
   @override
   void dispose() {
     _email.dispose();
@@ -34,12 +41,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) throw const ShownError();
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _unreachable = false;
+      _busy = true;
+    });
     try {
       await ref.read(authProvider.notifier).login(email: _email.text.trim(), password: _password.text);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => e.status == 0 ? _unreachable = true : _error = e.message);
       throw const ShownError();
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
     // RootRouter now shows the app, or Verify email if it isn't verified
@@ -103,6 +116,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           alignment: Alignment.centerRight,
           child: TextButton(onPressed: _forgotPassword, child: const Text('Forgot password?')),
         ),
+        WakingNote(active: _busy),
+        if (_unreachable && !_busy) UnreachableNote(title: 'Couldn\'t sign in', onRetry: _signIn),
         if (_error != null) ...[
           const SizedBox(height: 4),
           NoticeCard(tone: KdTone.bad, icon: Icons.error_outline_rounded, title: 'Couldn\'t sign in', body: _error),

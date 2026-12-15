@@ -59,6 +59,11 @@ class ApiException implements Exception {
 /// stuck indefinitely instead of surfacing "Could not reach the server."
 const _requestTimeout = Duration(seconds: 12);
 
+/// The production server sleeps on its free plan when nobody has used it for a while, and takes up to about a minute to
+/// wake. Sign-in, sign-up and the first request after the app starts wait this long (the web app uses the same 75 s);
+/// once the server has answered anything, the normal 12 s applies again.
+const wakeTimeout = Duration(seconds: 75);
+
 /// Talks to king-domain-backend's /users and /jobs routes. Access tokens
 /// are short-lived (15 min, see backend/src/user/jwt.js) — a 401 on
 /// anything other than the auth endpoints themselves triggers a silent
@@ -78,6 +83,25 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
 
   Future<String>? _refreshing;
+
+  /// True once the server has answered anything since the app started: it is awake, so the normal timeout applies.
+  bool _awake = false;
+  bool get awake => _awake;
+
+  Duration _timeoutFor(Duration? asked) => asked ?? (_awake ? _requestTimeout : wakeTimeout);
+
+  /// Starts waking a sleeping server while the person reads the first screen, so signing in is quick. Never throws.
+  Future<void> wakeUp() async {
+    if (_awake) return;
+    final started = DateTime.now();
+    try {
+      final r = await http.get(Uri.parse('$_apiBase/health')).timeout(wakeTimeout);
+      _awake = true;
+      kdLog('api', 'wake-up GET /health -> ${r.statusCode} after ${DateTime.now().difference(started).inMilliseconds} ms');
+    } catch (e) {
+      kdLog('api', 'wake-up GET /health failed after ${DateTime.now().difference(started).inMilliseconds} ms: $e');
+    }
+  }
 
   Future<String> _refreshAccessToken() async {
     final refreshToken = await TokenStore.instance.getRefreshToken();
@@ -143,7 +167,7 @@ class ApiClient {
         for (final p in parts ?? const <UploadPart>[]) {
           request.files.add(http.MultipartFile.fromBytes(p.field, p.bytes, filename: p.name));
         }
-        final streamed = await request.send().timeout(timeout ?? _requestTimeout);
+        final streamed = await request.send().timeout(_timeoutFor(timeout));
         response = await http.Response.fromStream(streamed);
       } else {
         final headers = <String, String>{
@@ -154,33 +178,34 @@ class ApiClient {
 
         switch (method) {
           case 'GET':
-            response = await http.get(uri, headers: headers).timeout(_requestTimeout);
+            response = await http.get(uri, headers: headers).timeout(_timeoutFor(timeout));
           case 'POST':
             response = await http
                 .post(uri, headers: headers, body: encoded)
-                .timeout(_requestTimeout);
+                .timeout(_timeoutFor(timeout));
           case 'PATCH':
             response = await http
                 .patch(uri, headers: headers, body: encoded)
-                .timeout(_requestTimeout);
+                .timeout(_timeoutFor(timeout));
           case 'PUT':
             response = await http
                 .put(uri, headers: headers, body: encoded)
-                .timeout(_requestTimeout);
+                .timeout(_timeoutFor(timeout));
           case 'DELETE':
-            response = await http.delete(uri, headers: headers, body: encoded).timeout(_requestTimeout);
+            response = await http.delete(uri, headers: headers, body: encoded).timeout(_timeoutFor(timeout));
           default:
             throw ApiException('Unsupported method $method', 0);
         }
       }
     } on TimeoutException {
-      kdLog('api', '$method $path -> TIMEOUT after ${DateTime.now().difference(started).inMilliseconds} ms (host $_apiBase)');
+      kdLog('api', '$method $path -> TIMEOUT after ${DateTime.now().difference(started).inMilliseconds} ms, limit ${_timeoutFor(timeout).inSeconds} s, awake=$_awake (host $_apiBase)');
       throw ApiException('Could not reach the server.', 0);
     } on http.ClientException catch (e) {
       kdLog('api', '$method $path -> NO CONNECTION (${e.message}) (host $_apiBase)');
       throw ApiException('Could not reach the server.', 0);
     }
 
+    _awake = true;
     final ms = DateTime.now().difference(started).inMilliseconds;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       kdLog('api', '$method $path -> ${response.statusCode} in $ms ms');
@@ -228,9 +253,9 @@ class ApiClient {
     return data;
   }
 
-  Future<dynamic> get(String path) => _request('GET', path);
-  Future<dynamic> post(String path, {Map<String, dynamic>? body}) =>
-      _request('POST', path, body: body);
+  Future<dynamic> get(String path, {Duration? timeout}) => _request('GET', path, timeout: timeout);
+  Future<dynamic> post(String path, {Map<String, dynamic>? body, Duration? timeout}) =>
+      _request('POST', path, body: body, timeout: timeout);
   Future<dynamic> patch(String path, {Map<String, dynamic>? body}) =>
       _request('PATCH', path, body: body);
   Future<dynamic> put(String path, {Map<String, dynamic>? body}) =>

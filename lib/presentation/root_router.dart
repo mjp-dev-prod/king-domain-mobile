@@ -4,7 +4,9 @@ import 'providers/auth_provider.dart';
 import 'screens/onboarding/verify_email_screen.dart';
 import 'screens/onboarding/welcome_screen.dart';
 import 'screens/shell/app_shell.dart';
+import 'widgets/kit/kd_layout.dart';
 import 'widgets/kit/motion.dart';
+import 'widgets/kit/server_waking.dart';
 
 /// The one place that decides which top-level screen a user sees, from the
 /// auth state: Welcome, Verify email, or the app. It must stay the bottom
@@ -25,7 +27,37 @@ class RootRouter extends ConsumerWidget {
 
     final Widget screen;
     if (auth.loading) {
-      screen = const Scaffold(key: ValueKey('loading'), body: Center(child: Skeleton(height: 24, width: 120)));
+      // The first request can meet a sleeping server: after a few seconds, say so instead of a silent skeleton.
+      screen = const Scaffold(
+        key: ValueKey('loading'),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [Skeleton(height: 24, width: 120), WakingNote(active: true, top: 24)],
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (auth.unreachable) {
+      // Signed in, but the server never answered: the sign-in is kept and the person can try again.
+      screen = Scaffold(
+        key: const ValueKey('unreachable'),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: ErrorState(
+                message: 'Could not reach the server. It may still be waking up, or your connection dropped. You are still signed in.',
+                onRetry: () => ref.read(authProvider.notifier).retryRestore(),
+              ),
+            ),
+          ),
+        ),
+      );
     } else if (auth.user == null) {
       screen = const WelcomeScreen(key: ValueKey('welcome'));
     } else if (!auth.user!.emailVerified) {
