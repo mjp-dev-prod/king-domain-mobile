@@ -236,4 +236,32 @@ void main() {
       expect(find.text('Closed · 2 applicants'), findsOneWidget);
     });
   });
+
+  group('getting started (client)', () {
+    testWidgets('no jobs yet: how hiring works, as steps, with Post your first job and Browse talents', (tester) async {
+      var posted = false;
+      var browsed = false;
+      await _show(tester, Scaffold(body: ClientJobsTab(onPostJob: () => posted = true, onBrowseTalents: () => browsed = true)), _Jobs([]));
+      expect(find.text('How hiring works here'), findsOneWidget);
+      expect(find.text('0 of 4 done'), findsOneWidget);
+      await tester.tap(find.text('Post your first job').last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Browse talents'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(posted, isTrue);
+      expect(browsed, isTrue);
+    });
+
+    testWidgets('a live job with applicants: the steps show progress until someone is picked', (tester) async {
+      await _show(tester, Scaffold(body: ClientJobsTab(onPostJob: () {}, onBrowseTalents: () {})), _Jobs([_job(applicants: 2)]));
+      expect(find.text('3 of 4 done'), findsOneWidget);
+      expect(find.textContaining('2 people have applied'), findsOneWidget);
+      expect(find.text('Browse talents to invite'), findsOneWidget);
+    });
+
+    testWidgets('once someone is picked, the steps have done their work and are gone', (tester) async {
+      await _show(tester, Scaffold(body: ClientJobsTab(onPostJob: () {})), _Jobs([_job(applicants: 2, awarded: 'a1')]));
+      expect(find.text('GET STARTED'), findsNothing);
+    });
+  });
 }

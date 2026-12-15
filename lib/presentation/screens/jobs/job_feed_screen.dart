@@ -28,6 +28,7 @@ import '../../widgets/kit/status_pill.dart';
 import '../discovery/invitations_screen.dart';
 import '../discovery/saved_searches_screen.dart';
 import '../discovery/shortlist_asks_screen.dart';
+import '../shell/first_steps.dart';
 import '../skills/skills_hub_screen.dart';
 import 'job_detail_screen.dart';
 
@@ -189,6 +190,8 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
         children: [
           ScreenHeader(over: _greeting(), title: 'Jobs for you'),
           const SizedBox(height: 14),
+          // Until the talent is verified, can be paid and has a profile: what is left, with real progress.
+          const TalentFirstSteps(),
           Row(
             children: [
               Expanded(

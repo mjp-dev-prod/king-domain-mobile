@@ -286,7 +286,7 @@ void main() {
 
   group('the job feed', () {
     dtest('shows each job with its type, price in its own currency, and how full it is', (t) async {
-      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: discoveryStubs(feed: [_job(), _job(id: 'j2', title: 'Dollar shop site', type: JobType.hourly, currency: 'USD')])));
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: discoveryStubs(feed: [_job(), _job(id: 'j2', title: 'Dollar shop site', type: JobType.hourly, currency: 'USD')], hub: _hub())));
       await t.settle();
       expect(find.text('Reels for a salon'), findsOneWidget);
       expect(find.text('Monthly'), findsNothing);
@@ -303,11 +303,38 @@ void main() {
       expect(find.text('Paused'), findsOneWidget);
       await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job()], hub: _hub(verified: false))]));
       await t.settle();
+      await t.scrollUntilVisible(find.text('Needs verified proof'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Needs verified proof'), findsOneWidget);
     });
 
+    dtest('a talent not yet set up sees their first steps at the top, with real progress and the honest cost', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job()], hub: _hub(verified: false))]));
+      await t.settle();
+      expect(find.text('Before you can apply to jobs'), findsOneWidget);
+      expect(find.text('2 of 3 done'), findsOneWidget, reason: 'the profile and payout account are there; the skill is not');
+      expect(find.textContaining('2 to 3 minute video'), findsOneWidget);
+      expect(find.textContaining('about 4 days'), findsOneWidget);
+      expect(find.text('Verify a skill'), findsOneWidget);
+    });
+
+    dtest('a draft is continued from the first steps, not started again', (t) async {
+      final hub = SkillHub.fromJson({'uploadsAvailable': true, 'skills': [
+        {'skillKey': 'short-form-video', 'label': 'Short-form video editing', 'category': 'video', 'state': 'draft', 'currentSubmissionId': 's9', 'attempts': 0, 'restriction': null, 'rubricDraft': true},
+      ]});
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(hub: hub)]));
+      await t.settle();
+      expect(find.text('Finish your Short-form video editing draft'), findsOneWidget);
+      expect(find.text('Continue your draft'), findsOneWidget);
+    });
+
+    dtest('once verified, paid and described, the first steps are gone', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job()], hub: _hub())]));
+      await t.settle();
+      expect(find.text('Before you can apply to jobs'), findsNothing);
+    });
+
     dtest('empty with no filters says why and points to Your skills; empty with filters says no match and offers Clear', (t) async {
-      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen())));
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: discoveryStubs(hub: _hub())));
       await t.settle();
       expect(find.text('No open jobs right now'), findsOneWidget);
       expect(find.text('Your skills'), findsOneWidget);

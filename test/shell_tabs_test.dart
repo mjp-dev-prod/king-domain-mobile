@@ -211,12 +211,12 @@ void main() {
       expect(find.text('Add a payout account'), findsNothing);
     });
 
-    testWidgets('the next step follows the order that unlocks the most: profile, then skill, then payout', (tester) async {
+    testWidgets('the next step is the first of the first steps: the skill (its review takes days), then payout, then the profile', (tester) async {
       await _shell(tester, [_job('a')], hub: const SkillHub(skills: [], uploadsAvailable: true), profile: const TalentProfile());
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      expect(find.text('Finish your profile'), findsOneWidget);
-      expect(find.text('Get verified in a skill'), findsNothing, reason: 'one thing at a time');
+      expect(find.text('Get verified in a skill'), findsOneWidget);
+      expect(find.text('Finish your profile'), findsNothing, reason: 'one thing at a time');
     });
   });
 }

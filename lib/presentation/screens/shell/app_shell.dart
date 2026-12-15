@@ -124,7 +124,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final List<KdTab> tabs;
     if (isClient) {
       final needs = ClientJobsTab.mine(jobs, user?.id).where((j) => contractNeedsYou(j, forClient: true)).length;
-      screens = [ClientJobsTab(onPostJob: () => _go(2)), const BrowseTalentsScreen(), PostJobFlow(onPosted: () => _go(0)), const MessagesScreen(), const ClientProfileTab()];
+      screens = [ClientJobsTab(onPostJob: () => _go(2), onBrowseTalents: () => _go(1)), const BrowseTalentsScreen(), PostJobFlow(onPosted: () => _go(0)), const MessagesScreen(), const ClientProfileTab()];
       tabs = [
         KdTab(icon: Icons.work_outline_rounded, activeIcon: Icons.work_rounded, label: 'My jobs', badge: needs),
         const KdTab(icon: Icons.groups_outlined, activeIcon: Icons.groups_rounded, label: 'Talents'),

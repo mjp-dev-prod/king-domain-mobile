@@ -4,7 +4,6 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../data/models/skill_submission.dart';
-import '../../../data/models/talent_profile.dart';
 import '../../providers/skill_submissions_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/talent_profile_provider.dart';
@@ -18,7 +17,6 @@ import '../../widgets/kit/status_pill.dart';
 import '../payments/payout_account_screen.dart';
 import '../identity/identity_rows.dart';
 import '../skills/sent_work_screen.dart';
-import '../skills/skills_hub_screen.dart';
 import '../skills/skills_row.dart';
 import '../profile/profile_builder_screen.dart';
 import '../profile/my_reputation_screen.dart';
@@ -27,6 +25,7 @@ import '../packages/package_browse_screen.dart';
 import '../packages/package_orders_screen.dart';
 import '../profile/settings_screen.dart';
 import '../profile/profile_photo_button.dart';
+import 'first_steps.dart';
 
 /// Sign out asks first (it's easy to tap by accident, and it ends every
 /// in-progress screen). Signing out clears the login, and every pushed screen is then closed so the person is back on Welcome.
@@ -92,33 +91,28 @@ class _AccountGroup extends ConsumerWidget {
 
 void _open(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
-/// The one thing to do next, in the order that unlocks the most: finish the profile, get verified in a skill (what lets
-/// you apply), add a payout account. Nothing once all three are done. Replaces the old three-step stepper.
-List<Widget> _nextStep(BuildContext context, TalentProfile p, bool hasVerifiedSkill) {
-  final (IconData, String, String, Widget)? next = !p.isProfileComplete
-      ? (Icons.badge_outlined, 'Finish your profile', 'Add a headline and a bio, and say what work you do.', const ProfileBuilderScreen())
-      : !hasVerifiedSkill
-          ? (Icons.verified_outlined, 'Get verified in a skill', 'Send two or three pieces of real work. It is what lets you apply to jobs.', const SkillsHubScreen())
-          : p.payoutAccount == null
-              ? (Icons.account_balance_outlined, 'Add a payout account', 'It is where you are paid when a client approves your work.', const PayoutAccountScreen())
-              : null;
+/// The one thing to do next, from the same first steps the Jobs feed shows (first_steps.dart, one source of truth):
+/// the skill first because its review takes days, then the payout account and the profile. Nothing once nothing is
+/// left for the person to do.
+List<Widget> _nextStep(BuildContext context, List<SetupStep>? steps) {
+  final next = steps == null ? null : currentSetupStep(steps);
   if (next == null) return const [];
   return [
     const SizedBox(height: 18),
     KdCard(
       tone: KdTone.brand,
-      onTap: () => _open(context, next.$4),
+      onTap: next.screen == null ? null : () => _open(context, next.screen!()),
       child: Row(
         children: [
-          Icon(next.$1, color: AppColors.primaryText),
+          Icon(next.icon, color: AppColors.primaryText),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(next.$2, style: AppTextStyles.title),
+                Text(next.title, style: AppTextStyles.title),
                 const SizedBox(height: 2),
-                Text(next.$3, style: AppTextStyles.bodySmall),
+                Text(next.body, style: AppTextStyles.bodySmall),
               ],
             ),
           ),
@@ -187,7 +181,7 @@ class TalentProfileTab extends ConsumerWidget {
               ],
             ),
           ],
-          ..._nextStep(context, p, verifiedSkills.isNotEmpty),
+          ..._nextStep(context, ref.watch(talentSetupProvider).valueOrNull),
           const SizedBox(height: 20),
           const SkillsRow(),
           const SizedBox(height: 12),

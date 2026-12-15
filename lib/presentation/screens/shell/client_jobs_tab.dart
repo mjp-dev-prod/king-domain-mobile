@@ -18,6 +18,7 @@ import '../client/post_job_flow.dart';
 import '../../widgets/kit/kd_sheet.dart';
 import '../../widgets/kit/kd_button.dart';
 import '../payments/fund_contract_screen.dart';
+import 'first_steps.dart';
 import 'work_tab.dart';
 
 /// C0 — My jobs (client): jobs this client posted, filtered from the shared
@@ -25,7 +26,10 @@ import 'work_tab.dart';
 /// contract (or payment, while unpaid).
 class ClientJobsTab extends ConsumerWidget {
   final VoidCallback onPostJob;
-  const ClientJobsTab({super.key, required this.onPostJob});
+
+  /// Opens the Talents tab, to find people to invite.
+  final VoidCallback? onBrowseTalents;
+  const ClientJobsTab({super.key, required this.onPostJob, this.onBrowseTalents});
 
   static List<Job> mine(List<Job> jobs, String? clientId) => jobs.where((j) => j.clientId == clientId).toList();
 
@@ -45,6 +49,7 @@ class ClientJobsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final jobsAsync = ref.watch(jobsProvider);
     final jobs = sorted(mine(jobsAsync.valueOrNull ?? const [], ref.watch(authProvider).user?.id));
+    final steps = clientSetupSteps(jobs);
 
     final Widget body;
     if (jobsAsync.isLoading && !jobsAsync.hasValue) {
@@ -52,16 +57,35 @@ class ClientJobsTab extends ConsumerWidget {
     } else if (jobsAsync.hasError && !jobsAsync.hasValue) {
       body = ErrorState(message: 'Couldn\'t load your jobs. Check your connection and try again.', onRetry: () => ref.read(jobsProvider.notifier).refresh());
     } else if (jobs.isEmpty) {
-      body = EmptyState(
-        icon: Icons.add_business_outlined,
-        title: 'No jobs posted yet',
-        body: 'Post a job and verified students apply. You pay only when you pick someone, and they\'re paid only when you approve the work.',
-        actionLabel: 'Post a job',
-        onAction: onPostJob,
+      // A new client: how hiring works here, as steps with real progress, instead of a bare empty list.
+      body = StepsCard(
+        eyebrow: 'Get started',
+        title: 'How hiring works here',
+        steps: steps!,
+        actions: [
+          KdButton(label: 'Post your first job', icon: Icons.add_rounded, onPressed: onPostJob),
+          if (onBrowseTalents != null) ...[
+            const SizedBox(height: 8),
+            KdButton.secondary(label: 'Browse talents', icon: Icons.groups_outlined, onPressed: onBrowseTalents),
+          ],
+        ],
       );
     } else {
       body = Column(
         children: [
+          // Until someone has been picked: where they are in hiring, and a way to find people to invite.
+          if (steps != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: StepsCard(
+                eyebrow: 'Get started',
+                steps: steps,
+                actions: [
+                  if (onBrowseTalents != null)
+                    KdButton(label: 'Browse talents to invite', icon: Icons.groups_outlined, variant: KdButtonVariant.soft, height: AppDimensions.buttonHeightSm, onPressed: onBrowseTalents),
+                ],
+              ),
+            ),
           for (var i = 0; i < jobs.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

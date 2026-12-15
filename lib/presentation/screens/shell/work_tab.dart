@@ -14,6 +14,7 @@ import '../../widgets/kit/motion.dart';
 import '../contracts/contract_detail_screen.dart';
 import '../jobs/job_detail_screen.dart';
 import 'applied_jobs.dart';
+import 'first_steps.dart';
 
 /// Talent's "Work" tab. Two segments: **Awarded** (every job awarded to them,
 /// with what happens next) and **Applied** (applications still waiting, or not
@@ -44,6 +45,19 @@ class _WorkTabState extends ConsumerState<WorkTab> {
     // Needing you first, then active, then finished.
     work.sort((a, b) => contractSortRank(a, forClient: false) - contractSortRank(b, forClient: false));
 
+    // "Browse jobs" only helps someone who can apply. Until they are verified, the empty states point at the skill step
+    // instead (the same first steps as the Jobs feed).
+    final steps = ref.watch(talentSetupProvider).valueOrNull;
+    final skillStep = steps?.where((s) => s.key == 'skill').firstOrNull;
+    final notVerified = skillStep != null && skillStep.state != SetupState.done && skillStep.screen != null;
+    final String emptyAction = notVerified ? skillStep.action : 'Browse jobs';
+    final VoidCallback emptyTap = notVerified ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => skillStep.screen!())) : widget.onBrowseJobs;
+    final String firstNote = !notVerified
+        ? ''
+        : skillStep.state == SetupState.waiting
+            ? ' Your skill is being checked; once it is verified you can apply.'
+            : ' First, get verified in a skill: it is what lets you apply.';
+
     final Widget body;
     if (jobsAsync.isLoading && !jobsAsync.hasValue) {
       body = const Column(children: [SkeletonCard(), SizedBox(height: 12), SkeletonCard()]);
@@ -54,9 +68,9 @@ class _WorkTabState extends ConsumerState<WorkTab> {
           ? EmptyState(
               icon: Icons.assignment_outlined,
               title: 'No work yet',
-              body: 'When a client picks you for a job, it shows up here with its delivery date and payment status.',
-              actionLabel: 'Browse jobs',
-              onAction: widget.onBrowseJobs,
+              body: 'When a client picks you for a job, it shows up here with its delivery date and payment status.$firstNote',
+              actionLabel: emptyAction,
+              onAction: emptyTap,
             )
           : Column(
               children: [
@@ -79,9 +93,9 @@ class _WorkTabState extends ConsumerState<WorkTab> {
       body = EmptyState(
         icon: Icons.outbox_outlined,
         title: 'No applications yet',
-        body: 'Apply to a job you\'re verified for and it shows up here until the client picks someone.',
-        actionLabel: 'Browse jobs',
-        onAction: widget.onBrowseJobs,
+        body: 'Apply to a job you\'re verified for and it shows up here until the client picks someone.$firstNote',
+        actionLabel: emptyAction,
+        onAction: emptyTap,
       );
     } else {
       body = Column(
