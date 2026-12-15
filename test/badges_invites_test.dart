@@ -186,11 +186,11 @@ void main() {
     testWidgets('the waking note appears only after a few seconds, and goes when the answer comes', (tester) async {
       Widget app(bool active) => MaterialApp(theme: AppTheme.theme, home: Scaffold(body: WakingNote(active: active)));
       await tester.pumpWidget(app(true));
-      expect(find.text('Waking the server'), findsNothing);
+      expect(find.text('Getting things ready'), findsNothing);
       await tester.pump(wakingNoteAfter + const Duration(milliseconds: 100));
-      expect(find.text('Waking the server'), findsOneWidget);
+      expect(find.text('Getting things ready'), findsOneWidget);
       await tester.pumpWidget(app(false));
-      expect(find.text('Waking the server'), findsNothing);
+      expect(find.text('Getting things ready'), findsNothing);
     });
 
     testWidgets('no answer at all says so calmly and offers Try again', (tester) async {

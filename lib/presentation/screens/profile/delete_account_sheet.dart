@@ -151,7 +151,7 @@ class _Blocked extends StatelessWidget {
         'submitted' => 'Delivered, in review',
         'changesRequested' => 'Changes requested',
         'disputed' => 'With our team',
-        _ => status,
+        _ => 'In progress',
       };
 
   @override

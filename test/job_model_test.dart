@@ -48,7 +48,7 @@ void main() {
     test('a body without a code leaves it null, and junk falls back to a plain message', () {
       expect(ApiException.fromResponse(400, '{"error":"title is required."}').code, isNull);
       final junk = ApiException.fromResponse(502, '<html>bad gateway</html>');
-      expect(junk.message, 'Something went wrong.');
+      expect(junk.message, genericErrorMessage);
       expect(junk.code, isNull);
     });
   });

@@ -60,8 +60,8 @@ class _WakingNoteState extends State<WakingNote> {
         child: const NoticeCard(
           tone: KdTone.plain,
           icon: Icons.hourglass_top_rounded,
-          title: 'Waking the server',
-          body: 'It sleeps when nobody has used it for a while, and can take up to a minute to answer. Keep this screen open.',
+          title: 'Getting things ready',
+          body: 'When the app hasn\'t been used for a while, it can take up to a minute to answer. Keep this screen open.',
         ),
       ),
     );
@@ -77,7 +77,7 @@ class UnreachableNote extends StatelessWidget {
     super.key,
     required this.title,
     required this.onRetry,
-    this.body = 'The server did not answer. It may still be waking up, or your connection dropped. Everything you typed is kept.',
+    this.body = 'We didn\'t get an answer. The service may still be starting up, or your connection dropped. Everything you typed is kept.',
   });
 
   @override

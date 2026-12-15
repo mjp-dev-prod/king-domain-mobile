@@ -90,7 +90,7 @@ class MyReputationScreen extends ConsumerWidget {
           }
           return Column(children: [
             if (!list.signingAvailable)
-              const Padding(padding: EdgeInsets.only(bottom: 10), child: NoticeCard(tone: KdTone.warn, icon: Icons.hourglass_empty_rounded, title: 'Sharing isn\'t switched on yet', body: 'Your credentials are recorded and will be signed and shareable as soon as we finish setting up the issuer key.')),
+              const Padding(padding: EdgeInsets.only(bottom: 10), child: NoticeCard(tone: KdTone.warn, icon: Icons.hourglass_empty_rounded, title: 'Sharing isn\'t available yet', body: 'Your credentials are recorded. You\'ll be able to share them as soon as sharing opens.')),
             for (final c in list.credentials) Padding(padding: const EdgeInsets.only(bottom: 8), child: _CredentialCard(c: c)),
           ]);
         },

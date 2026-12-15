@@ -144,7 +144,8 @@ class ChatEvent {
     'extensionRequested' => 'More time requested',
     'extensionGranted' => 'More time granted',
     'extensionDeclined' => 'More time declined',
-    _ => type,
+    // Never the raw event name: a step this app doesn't know yet still reads as a sentence.
+    _ => 'Job updated',
   };
 }
 

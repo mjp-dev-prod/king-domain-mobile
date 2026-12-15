@@ -51,7 +51,7 @@ class RootRouter extends ConsumerWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: ErrorState(
-                message: 'Could not reach the server. It may still be waking up, or your connection dropped. You are still signed in.',
+                message: "We couldn't connect. The service may still be starting up, or your connection dropped. You are still signed in.",
                 onRetry: () => ref.read(authProvider.notifier).retryRestore(),
               ),
             ),

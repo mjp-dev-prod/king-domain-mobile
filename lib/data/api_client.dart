@@ -26,6 +26,12 @@ String _hostAndPort(String url) {
   return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
 }
 
+/// What a person sees when the request never reached us (offline, a dropped connection, the server still waking).
+const connectionErrorMessage = "We couldn't connect. Check your internet connection and try again.";
+
+/// What a person sees when we answered with something that isn't a readable reason.
+const genericErrorMessage = 'Something went wrong on our side. Please try again in a moment.';
+
 class ApiException implements Exception {
   final String message;
   final int status;
@@ -46,7 +52,7 @@ class ApiException implements Exception {
     } catch (_) {
       data = null;
     }
-    return ApiException((data?['error'] as String?) ?? 'Something went wrong.', status, code: data?['code'] as String?, data: data);
+    return ApiException((data?['error'] as String?) ?? genericErrorMessage, status, code: data?['code'] as String?, data: data);
   }
 
   @override
@@ -105,7 +111,7 @@ class ApiClient {
 
   Future<String> _refreshAccessToken() async {
     final refreshToken = await TokenStore.instance.getRefreshToken();
-    if (refreshToken == null) throw ApiException('Not signed in.', 401);
+    if (refreshToken == null) throw ApiException('Please sign in again.', 401);
 
     final response = await http
         .post(
@@ -199,10 +205,10 @@ class ApiClient {
       }
     } on TimeoutException {
       kdLog('api', '$method $path -> TIMEOUT after ${DateTime.now().difference(started).inMilliseconds} ms, limit ${_timeoutFor(timeout).inSeconds} s, awake=$_awake (host $_apiBase)');
-      throw ApiException('Could not reach the server.', 0);
+      throw ApiException(connectionErrorMessage, 0);
     } on http.ClientException catch (e) {
       kdLog('api', '$method $path -> NO CONNECTION (${e.message}) (host $_apiBase)');
-      throw ApiException('Could not reach the server.', 0);
+      throw ApiException(connectionErrorMessage, 0);
     }
 
     _awake = true;

@@ -79,13 +79,16 @@ class PlayBillingGateway implements BillingGateway {
           case PurchaseStatus.canceled:
             if (!done.isCompleted) done.completeError(const BillingCancelled());
           case PurchaseStatus.error:
-            if (!done.isCompleted) done.completeError(BillingFailed(p.error?.message ?? 'The purchase didn\'t go through.'));
+            // The store's own error text is for us (it can be a code), not for the person.
+            kdLog('billing', 'purchase $productId failed: ${p.error?.code} ${p.error?.message}');
+            if (!done.isCompleted) done.completeError(const BillingFailed('The purchase didn\'t go through. Try again.'));
           case PurchaseStatus.pending:
             break;
         }
       }
     }, onError: (Object e) {
-      if (!done.isCompleted) done.completeError(BillingFailed('$e'));
+      kdLog('billing', 'purchase stream error: $e');
+      if (!done.isCompleted) done.completeError(const BillingFailed('The purchase didn\'t go through. Try again.'));
     });
     try {
       // autoConsume is off on purpose: our server consumes it after checking it, and only then do we complete it here.

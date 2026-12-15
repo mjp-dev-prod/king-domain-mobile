@@ -143,11 +143,11 @@ void main() {
     });
 
     testWidgets('an unreachable server is said plainly, and the account is untouched', (tester) async {
-      _deleteError = ApiException('Could not reach the server.', 0);
+      _deleteError = ApiException(connectionErrorMessage, 0);
       final container = await _show(tester, const ClientProfileTab());
       await _openSheet(tester);
       await _typePasswordAndDelete(tester, 'secret');
-      expect(find.text('Could not reach the server.'), findsOneWidget);
+      expect(find.text(connectionErrorMessage), findsOneWidget);
       expect(container.read(authProvider).user, isNotNull);
     });
 

@@ -247,7 +247,7 @@ void main() {
       await _show(tester, const _Opener(productId: null));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Buying isn\'t switched on yet'), findsOneWidget);
+      expect(find.textContaining('Buying isn\'t available yet'), findsOneWidget);
     });
   });
 

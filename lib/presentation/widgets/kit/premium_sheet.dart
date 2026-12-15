@@ -102,7 +102,7 @@ class _PremiumBodyState extends ConsumerState<_PremiumBody> {
         ),
         const SizedBox(height: 14),
         if (widget.productId == null)
-          Text('Buying isn\'t switched on yet. Nothing has been charged.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.warn))
+          Text('Buying isn\'t available yet. Nothing has been charged.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.warn))
         else
           FutureBuilder<BillingProduct?>(
             future: _product,
