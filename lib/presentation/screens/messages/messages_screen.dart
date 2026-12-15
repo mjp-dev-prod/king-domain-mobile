@@ -53,7 +53,7 @@ class MessagesScreen extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(conversationsProvider),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           const ScreenHeader(title: 'Messages'),
           const SizedBox(height: 12),

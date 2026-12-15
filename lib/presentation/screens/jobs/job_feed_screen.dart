@@ -185,7 +185,7 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
       onRefresh: () => ref.read(feedProvider.notifier).refresh(),
       child: ListView(
         controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           ScreenHeader(over: _greeting(), title: 'Jobs for you'),
           const SizedBox(height: 14),

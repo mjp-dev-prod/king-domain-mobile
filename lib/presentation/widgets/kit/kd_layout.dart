@@ -6,6 +6,14 @@ import 'kd_button.dart';
 import 'kd_card.dart';
 import 'pressable.dart';
 
+/// The room a scrolling page leaves at its foot, so its last card never ends under the floating tab bar.
+///
+/// One place for every page. The shell's Scaffold has `extendBody: true`, and with that Flutter reports the
+/// bottom bar's real height (the KdTabBar, its gap and the phone's own inset included) to the body as
+/// `MediaQuery.padding.bottom`. On a pushed page with no tab bar it is the phone's inset alone. Either way the page
+/// clears what is below it on any phone, instead of guessing a fixed 120 px.
+double kdPageBottom(BuildContext context, {double gap = 24}) => MediaQuery.paddingOf(context).bottom + gap;
+
 /// A tab's header: a small line above (greeting, count) and the title, with
 /// an optional action on the right.
 class ScreenHeader extends StatelessWidget {

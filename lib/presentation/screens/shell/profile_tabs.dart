@@ -141,13 +141,13 @@ class TalentProfileTab extends ConsumerWidget {
 
     if (profileAsync.isLoading && !profileAsync.hasValue) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 40, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 40, AppDimensions.gutter, kdPageBottom(context)),
         children: const [Center(child: Skeleton(height: 92, width: 92, radius: 46)), SizedBox(height: 20), SkeletonCard(), SizedBox(height: 12), SkeletonCard()],
       );
     }
     if (profileAsync.hasError && !profileAsync.hasValue) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 40, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 40, AppDimensions.gutter, kdPageBottom(context)),
         children: [ErrorState(message: 'Couldn\'t load your profile.', onRetry: () async => ref.invalidate(talentProfileProvider))],
       );
     }
@@ -161,7 +161,7 @@ class TalentProfileTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(talentProfileProvider),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 20, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 20, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           Center(child: ProfilePhotoButton(size: 84, ring: done / steps.length)),
           const SizedBox(height: 12),
@@ -225,7 +225,7 @@ class ClientProfileTab extends ConsumerWidget {
     final user = ref.watch(authProvider).user;
     final name = user?.fullName ?? '';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 20, AppDimensions.gutter, 120),
+      padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 20, AppDimensions.gutter, kdPageBottom(context)),
       children: [
         Center(child: ProfilePhotoButton(size: 84)),
         const SizedBox(height: 12),

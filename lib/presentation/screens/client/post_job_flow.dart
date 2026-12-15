@@ -258,7 +258,7 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
     return Scaffold(
       body: ListView(
         controller: _scroll,
-        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, MediaQuery.paddingOf(context).top + 8, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, MediaQuery.paddingOf(context).top + 8, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           ContractHeader(
             title: widget.editing != null ? 'Change your job' : 'Post a job',
@@ -551,7 +551,7 @@ class _Done extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: ListView(
-        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, MediaQuery.paddingOf(context).top + 24, AppDimensions.gutter, 40),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, MediaQuery.paddingOf(context).top + 24, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           RiseIn(
             child: held

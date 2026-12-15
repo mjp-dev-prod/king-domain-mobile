@@ -106,7 +106,7 @@ class _WorkTabState extends ConsumerState<WorkTab> {
     return RefreshIndicator(
       onRefresh: () => ref.read(jobsProvider.notifier).refresh(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, 120),
+        padding: EdgeInsets.fromLTRB(AppDimensions.gutter, 8, AppDimensions.gutter, kdPageBottom(context)),
         children: [
           ScreenHeader(over: needs > 0 ? '$needs need${needs == 1 ? 's' : ''} you' : null, title: 'Your work'),
           const SizedBox(height: 12),

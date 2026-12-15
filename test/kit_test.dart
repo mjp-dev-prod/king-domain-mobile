@@ -6,6 +6,8 @@ import 'package:king_domain/core/constants/app_motion.dart';
 import 'package:king_domain/core/theme/app_theme.dart';
 import 'package:king_domain/presentation/widgets/kit/kd_button.dart';
 import 'package:king_domain/presentation/widgets/kit/kd_fields.dart';
+import 'package:king_domain/presentation/widgets/kit/kd_layout.dart';
+import 'package:king_domain/presentation/widgets/kit/kd_tab_bar.dart';
 import 'package:king_domain/presentation/widgets/kit/kd_sheet.dart';
 import 'package:king_domain/presentation/widgets/kit/kd_toast.dart';
 
@@ -194,6 +196,37 @@ void main() {
 
       expect(undone, isTrue);
       expect(find.text('Application sent'), findsNothing);
+    });
+  });
+
+  group('kdPageBottom', () {
+    Future<double> measure(WidgetTester tester, {required double inset}) async {
+      late double bottom;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.theme,
+        home: MediaQuery(
+          data: MediaQueryData(size: const Size(360, 740), padding: EdgeInsets.only(bottom: inset), viewPadding: EdgeInsets.only(bottom: inset)),
+          child: Scaffold(
+            extendBody: true,
+            body: Builder(builder: (context) {
+              bottom = kdPageBottom(context, gap: 0);
+              return const SizedBox.expand();
+            }),
+            bottomNavigationBar: KdTabBar(
+              tabs: const [KdTab(icon: Icons.search, activeIcon: Icons.search, label: 'Jobs'), KdTab(icon: Icons.person, activeIcon: Icons.person, label: 'Profile')],
+              index: 0,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ));
+      return bottom;
+    }
+
+    testWidgets('a tab page reserves the floating bar\'s real height, the phone\'s inset included', (tester) async {
+      expect(await measure(tester, inset: 0), 66 + 14);
+      // A phone with a gesture bar: the bar sits above the inset, and the page clears both.
+      expect(await measure(tester, inset: 34), 66 + 34);
     });
   });
 }

@@ -114,7 +114,7 @@ class _BrowseTalentsScreenState extends ConsumerState<BrowseTalentsScreen> {
 
     final list = ListView(
       controller: _scroll,
-      padding: EdgeInsets.fromLTRB(AppDimensions.gutter, pushed ? MediaQuery.paddingOf(context).top + 8 : 8, AppDimensions.gutter, 120),
+      padding: EdgeInsets.fromLTRB(AppDimensions.gutter, pushed ? MediaQuery.paddingOf(context).top + 8 : 8, AppDimensions.gutter, kdPageBottom(context)),
       children: [
         if (pushed)
           ContractHeader(title: 'Invite talents', sub: job!.title, pill: StatusPill(job.skillOrCategory, tone: KdTone.brand))
