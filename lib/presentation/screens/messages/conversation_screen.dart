@@ -21,6 +21,7 @@ import '../../widgets/kit/kd_sheet.dart';
 import '../../widgets/kit/kd_toast.dart';
 import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/pressable.dart';
+import 'job_context.dart';
 
 /// One conversation (PRD §4.7): messages, the job's own events as cards, "what we agreed", attachments, report and
 /// block. New messages arrive by asking every few seconds while the screen is open, and by push when it is not.
@@ -280,6 +281,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           return Column(
             children: [
               _Header(view: v, onMenu: () => _blockMenu(v)),
+              ConversationJobContext(view: v),
               if (!v.awarded)
                 Container(
                   width: double.infinity,

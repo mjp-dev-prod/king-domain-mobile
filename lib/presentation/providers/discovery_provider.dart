@@ -367,3 +367,75 @@ class DiscoveryActions {
 
 final discoveryActionsProvider = Provider<DiscoveryActions>((ref) => DiscoveryActions(ref));
 
+// ── What a conversation is about ─────────────────────────
+
+/// One job between the two people in a conversation, with where it stands for the viewer.
+class PairJob {
+  final Job job;
+  final String status;
+
+  /// 'ok' picked, 'brand' something for the viewer to read, 'warn' waiting on the other person, 'plain' over.
+  final String tone;
+  const PairJob({required this.job, required this.status, required this.tone});
+}
+
+/// The talent's side: jobs from this client they applied to, were picked for, or are invited to.
+List<PairJob> talentPairJobs(String clientId, List<Job> mine, List<InvitationItem> invites) {
+  final out = <String, PairJob>{};
+  for (final j in mine) {
+    if (j.clientId != clientId || j.applicationStatus == JobApplicationStatus.notApplied) continue;
+    out[j.id] = switch (j.applicationStatus) {
+      JobApplicationStatus.accepted => PairJob(job: j, status: 'You were picked', tone: 'ok'),
+      JobApplicationStatus.rejected => PairJob(job: j, status: 'Not picked this time', tone: 'plain'),
+      _ => PairJob(job: j, status: 'You applied', tone: 'warn'),
+    };
+  }
+  for (final i in invites) {
+    if (i.job.clientId != clientId || out.containsKey(i.job.id)) continue;
+    final left = i.open ? _left(i.expiresAt) : null;
+    out[i.job.id] = left != null
+        ? PairJob(job: i.job, status: 'Invited you · open for $left', tone: 'brand')
+        : PairJob(job: i.job, status: i.status == 'declined' ? 'You said no to the invitation' : 'The invitation ran out', tone: 'plain');
+  }
+  return out.values.toList();
+}
+
+String? _left(DateTime until) {
+  final d = until.difference(DateTime.now());
+  if (d.isNegative) return null;
+  if (d.inHours >= 24) return '${d.inDays} day${d.inDays == 1 ? '' : 's'}';
+  if (d.inHours >= 1) return '${d.inHours}h';
+  return '${d.inMinutes.clamp(1, 59)} min';
+}
+
+/// For a conversation: the jobs between the viewer and [otherId]. The conversations API does not name a job, so it is
+/// read from the lists the app already has: the talent's own jobs and invitations, or the client's newest jobs with
+/// their applicants and invitations. Empty while loading or when it cannot be read; the thread works without it.
+final pairJobsProvider = FutureProvider.autoDispose.family<List<PairJob>, String>((ref, otherId) async {
+  final me = ref.watch(authProvider.select((s) => s.user));
+  final jobs = await ref.watch(jobsProvider.future);
+  if (me?.role == 'talent') {
+    final invites = await ref.watch(invitationsProvider.future).catchError((Object _) => <InvitationItem>[]);
+    return talentPairJobs(otherId, jobs, invites);
+  }
+  final mine = [for (final j in jobs) if (j.clientId == me?.id && j.isStructured) j]..sort((a, b) => b.postedAt.compareTo(a.postedAt));
+  final out = <PairJob>[];
+  for (final j in mine.take(inviteJobsChecked)) {
+    final apps = await ref.watch(applicantsProvider(j.id).future);
+    final app = apps.applications.where((a) => a.talentId == otherId).firstOrNull;
+    if (app != null) {
+      out.add(switch (app.status) {
+        'selected' => PairJob(job: j, status: 'You picked them', tone: 'ok'),
+        'notSelected' || 'declined' => PairJob(job: j, status: 'Not picked', tone: 'plain'),
+        _ => PairJob(job: j, status: 'They applied', tone: 'brand'),
+      });
+      continue;
+    }
+    final invites = await ref.watch(jobInvitationsProvider(j.id).future);
+    final inv = invites.where((i) => i.talentId == otherId).firstOrNull;
+    if (inv == null) continue;
+    final left = inv.open ? _left(inv.expiresAt) : null;
+    out.add(PairJob(job: j, status: left != null ? 'Invited · open for $left' : inv.status == 'declined' ? 'They said no' : 'The invitation ran out', tone: left != null ? 'warn' : 'plain'));
+  }
+  return out;
+});

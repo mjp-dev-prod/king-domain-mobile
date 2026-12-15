@@ -10,7 +10,13 @@ import '../../providers/messaging_provider.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/kd_layout.dart';
 import '../../widgets/kit/motion.dart';
+import '../../../core/constants/app_brand.dart';
+import '../../providers/discovery_provider.dart';
+import '../../widgets/kit/kd_button.dart';
+import '../shell/first_steps.dart';
+import '../shell/shell_tab.dart';
 import 'conversation_screen.dart';
+import 'job_context.dart';
 
 /// Messages (PRD §4.7): one conversation per person, with how many are waiting. The same tab for both roles.
 class MessagesScreen extends ConsumerWidget {
@@ -25,15 +31,7 @@ class MessagesScreen extends ConsumerWidget {
       loading: () => const Column(children: [SkeletonCard(), SizedBox(height: 12), SkeletonCard(), SizedBox(height: 12), SkeletonCard()]),
       error: (_, _) => ErrorState(message: "Couldn't load your messages. Check your connection and try again.", onRetry: () async => ref.invalidate(conversationsProvider)),
       data: (list) {
-        if (list.isEmpty) {
-          return EmptyState(
-            icon: Icons.chat_bubble_outline_rounded,
-            title: 'No messages yet',
-            body: isClient
-                ? 'Message someone who applied to your job, or whom you invited. Keep everything inside King Domain: it protects you both.'
-                : 'Clients message you once you have applied, or when they invite you. Everything stays inside King Domain, which keeps you safe.',
-          );
-        }
+        if (list.isEmpty) return isClient ? const _ClientEmpty() : const _TalentEmpty();
         return Column(
           children: [
             for (var i = 0; i < list.length; i++)
@@ -42,7 +40,7 @@ class MessagesScreen extends ConsumerWidget {
                 child: RiseIn(
                   key: ValueKey(list[i].id),
                   delay: Duration(milliseconds: 40 * i.clamp(0, 6)),
-                  child: _Tile(c: list[i], onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: list[i].id)))),
+                  child: _Tile(c: list[i], about: pairJobLine(ref.watch(pairJobsProvider(list[i].otherId)).valueOrNull), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: list[i].id)))),
                 ),
               ),
           ],
@@ -68,7 +66,10 @@ class MessagesScreen extends ConsumerWidget {
 class _Tile extends StatelessWidget {
   final ConversationSummary c;
   final VoidCallback onTap;
-  const _Tile({required this.c, required this.onTap});
+
+  /// The job between them and where it stands, when known (the conversations API does not say; see pairJobsProvider).
+  final String? about;
+  const _Tile({required this.c, required this.onTap, this.about});
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +88,7 @@ class _Tile extends StatelessWidget {
                   Expanded(child: Text(c.otherName, style: AppTextStyles.title.copyWith(fontWeight: c.unread > 0 ? FontWeight.w800 : FontWeight.w600), overflow: TextOverflow.ellipsis)),
                   if (c.lastAt != null) Text(formatAgo(c.lastAt!), style: AppTextStyles.hint),
                 ]),
+                if (about != null) Text(about!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTextStyles.hint),
                 const SizedBox(height: 2),
                 Text(
                   c.blocked ? 'Blocked' : preview,
@@ -110,6 +112,51 @@ class _Tile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+const _rule = 'Everything stays inside ${AppBrand.name}, which keeps you both safe.';
+
+/// No conversations, client: how a conversation starts (someone applies, or they invite someone), and both ways there.
+class _ClientEmpty extends ConsumerWidget {
+  const _ClientEmpty();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        children: [
+          const EmptyState(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: 'No messages yet',
+            body: 'You can message someone who applied to your job, or whom you invited to it. $_rule',
+          ),
+          KdButton(label: 'See my jobs', onPressed: () async => openShellTab(context, ref, ShellTab.myJobs)),
+          const SizedBox(height: 8),
+          KdButton.secondary(label: 'Find talents to invite', onPressed: () async => openShellTab(context, ref, ShellTab.talents)),
+        ],
+      );
+}
+
+/// No conversations, talent: clients write once they apply or are invited, and the step that gets them there.
+class _TalentEmpty extends ConsumerWidget {
+  const _TalentEmpty();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final step = currentSetupStep(ref.watch(talentSetupProvider).valueOrNull ?? const []);
+    return Column(
+      children: [
+        EmptyState(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: 'No messages yet',
+          body: 'Clients message you once you have applied to their job, or when they invite you. $_rule'
+              '${step == null ? '' : ' First: ${step.title[0].toLowerCase()}${step.title.substring(1)}.'}',
+        ),
+        if (step?.screen != null)
+          KdButton(label: step!.action, onPressed: () async => Navigator.of(context).push(MaterialPageRoute(builder: (_) => step.screen!())))
+        else
+          KdButton(label: 'Browse jobs', onPressed: () async => openShellTab(context, ref, ShellTab.jobs)),
+      ],
     );
   }
 }

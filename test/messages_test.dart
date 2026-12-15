@@ -6,7 +6,10 @@ import 'package:king_domain/data/api_client.dart';
 import 'package:king_domain/data/models/messaging.dart';
 import 'package:king_domain/presentation/providers/auth_provider.dart';
 import 'package:king_domain/presentation/providers/messaging_provider.dart';
+import 'package:king_domain/data/models/job.dart';
+import 'package:king_domain/presentation/providers/discovery_provider.dart';
 import 'package:king_domain/presentation/screens/messages/messages_screen.dart';
+import 'package:king_domain/presentation/screens/shell/first_steps.dart';
 
 class _Auth extends AuthNotifier {
   final String role;
@@ -15,7 +18,7 @@ class _Auth extends AuthNotifier {
   AuthState build() => AuthState(loading: false, user: AuthUser(id: 'u1', email: 'a@b.ng', role: role, fullName: 'Ada Obi', emailVerified: true));
 }
 
-Future<void> _show(WidgetTester tester, {required String role, required Future<List<ConversationSummary>> Function() list}) async {
+Future<void> _show(WidgetTester tester, {required String role, required Future<List<ConversationSummary>> Function() list, List<SetupStep> steps = const [], Map<String, List<PairJob>> pairs = const {}}) async {
   tester.view.physicalSize = const Size(1080, 2600);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
@@ -23,6 +26,8 @@ Future<void> _show(WidgetTester tester, {required String role, required Future<L
     overrides: [
       authProvider.overrideWith(() => _Auth(role)),
       conversationsProvider.overrideWith((ref) => list()),
+      talentSetupProvider.overrideWithValue(AsyncData(steps)),
+      pairJobsProvider.overrideWith((ref, otherId) async => pairs[otherId] ?? const []),
     ],
     child: MaterialApp(
       theme: AppTheme.theme,
@@ -55,6 +60,29 @@ void main() {
     testWidgets('a talent with nothing yet is told clients write first', (tester) async {
       await _show(tester, role: 'talent', list: () async => const []);
       expect(find.textContaining('Clients message you once you have applied'), findsOneWidget);
+      expect(find.text('Browse jobs'), findsOneWidget);
+    });
+
+    testWidgets('a talent not verified yet is told the first step, with its button', (tester) async {
+      await _show(tester, role: 'talent', list: () async => const [], steps: [
+        SetupStep(key: 'skill', state: SetupState.todo, title: 'Get verified in a skill', body: '', action: 'Verify a skill', icon: Icons.verified_outlined, screen: () => const SizedBox()),
+      ]);
+      expect(find.textContaining('First: get verified in a skill.'), findsOneWidget);
+      expect(find.text('Verify a skill'), findsOneWidget);
+    });
+
+    testWidgets('a client with nothing yet can go to their jobs or find talents', (tester) async {
+      await _show(tester, role: 'client', list: () async => const []);
+      expect(find.text('See my jobs'), findsOneWidget);
+      expect(find.text('Find talents to invite'), findsOneWidget);
+    });
+
+    testWidgets('a conversation row names the job between them and where it stands', (tester) async {
+      final job = Job.fromJson({'id': 'j1', 'title': 'Logo for a bakery', 'category': 'design', 'description': 'x', 'budget': 20000, 'createdAt': '2026-12-01T00:00:00Z', 'client': {'id': 'u1', 'fullName': 'Ada Obi'}});
+      await _show(tester, role: 'client', list: () async => [const ConversationSummary(id: 'c1', otherId: 't1', otherName: 'Tunde Bello', preview: 'hi')], pairs: {
+        't1': [PairJob(job: job, status: 'They applied', tone: 'brand')],
+      });
+      expect(find.text('Logo for a bakery · They applied'), findsOneWidget);
     });
 
     testWidgets('conversations show the other person, a preview, and how many are waiting', (tester) async {
