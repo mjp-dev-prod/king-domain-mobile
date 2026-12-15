@@ -23,6 +23,7 @@ import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/pressable.dart';
 import '../../widgets/kit/status_pill.dart';
 import 'find_someone_screen.dart';
+import 'invite_picker.dart';
 import 'invite_sheet.dart';
 import 'saved_talents_screen.dart';
 import 'talent_profile_screen.dart';
@@ -102,7 +103,9 @@ class _BrowseTalentsScreenState extends ConsumerState<BrowseTalentsScreen> {
               child: TalentCardView(
                 talent: state.talents[i],
                 onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TalentProfileScreen(talentId: state.talents[i].id, forJob: job))),
-                onInvite: job == null ? null : () => showInviteSheet(context, ref, job: job, talent: state.talents[i]),
+                onInvite: job == null ? () => showInvitePicker(context, ref, talent: state.talents[i]) : () => showInviteSheet(context, ref, job: job, talent: state.talents[i]),
+                inviteLabel: job == null ? 'Invite to a job' : 'Invite to this job',
+                showInvited: job == null,
                 onSave: () => _save(state.talents[i]),
               ),
             ),
@@ -213,7 +216,13 @@ class TalentCardView extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onInvite;
   final VoidCallback? onSave;
-  const TalentCardView({super.key, required this.talent, required this.onOpen, this.onInvite, this.onSave});
+
+  /// "Invite to this job" when the list is for one job; "Invite to a job" when the client picks the job next.
+  final String inviteLabel;
+
+  /// Show "Invited to (job) · Xh left" when this client already invited them (read from the client's own jobs).
+  final bool showInvited;
+  const TalentCardView({super.key, required this.talent, required this.onOpen, this.onInvite, this.onSave, this.inviteLabel = 'Invite to this job', this.showInvited = false});
 
   @override
   Widget build(BuildContext context) {
@@ -249,9 +258,22 @@ class TalentCardView extends StatelessWidget {
             StatusPill(t.lastActiveText),
             if (t.responseTime != null) StatusPill('Replies ${t.responseTime}'),
           ]),
+          if (showInvited)
+            Consumer(builder: (context, ref, _) {
+              final text = invitedText(ref.watch(inviteOptionsProvider(t.id)).valueOrNull ?? const []);
+              if (text == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(children: [
+                  const Icon(Icons.mail_outline_rounded, size: 16, color: AppColors.warn),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(text, style: AppTextStyles.bodySmall.copyWith(color: AppColors.warn, fontWeight: FontWeight.w600))),
+                ]),
+              );
+            }),
           if (onInvite != null) ...[
             const SizedBox(height: 12),
-            KdButton(label: 'Invite to this job', icon: Icons.mail_outline_rounded, variant: KdButtonVariant.soft, height: AppDimensions.buttonHeightSm, onPressed: onInvite),
+            KdButton(label: inviteLabel, icon: Icons.mail_outline_rounded, variant: KdButtonVariant.soft, height: AppDimensions.buttonHeightSm, onPressed: onInvite),
           ],
         ],
       ),

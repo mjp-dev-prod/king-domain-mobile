@@ -20,6 +20,7 @@ import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/status_pill.dart';
 import '../messages/conversation_screen.dart';
 import '../../providers/messaging_provider.dart';
+import 'invite_picker.dart';
 import 'invite_sheet.dart';
 
 /// A talent as a client sees them (PRD §5): the facts, then the verified work itself. No score, no rank.
@@ -45,7 +46,16 @@ class TalentProfileScreen extends ConsumerWidget {
       if (!context.mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ConversationScreen(conversationId: id)));
     } on ApiException catch (e) {
-      if (context.mounted) KdToast.show(context, e.message, kind: ToastKind.error);
+      if (!context.mounted) return;
+      if (e.code == 'no_relationship') {
+        // Nothing between them yet: the way to start is an invitation, so offer it instead of a dead end.
+        final t = ref.read(talentProfileViewProvider(talentId)).valueOrNull?.card;
+        if (t != null) {
+          await showInvitePicker(context, ref, talent: t, why: 'You can message someone once they apply to your job or you invite them.');
+          return;
+        }
+      }
+      KdToast.show(context, e.message, kind: ToastKind.error);
     }
   }
 
@@ -79,8 +89,15 @@ class TalentProfileScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              if (forJob != null) KdButton(label: 'Invite to "${forJob!.title}"', icon: Icons.mail_outline_rounded, onPressed: () => showInviteSheet(context, ref, job: forJob!, talent: t)),
-              if (forJob != null) const SizedBox(height: 8),
+              if (invitedText(ref.watch(inviteOptionsProvider(t.id)).valueOrNull ?? const []) case final invited?) ...[
+                NoticeCard(tone: KdTone.warn, icon: Icons.mail_outline_rounded, title: invited, body: 'They are told and can apply. Nothing to do until they answer.'),
+                const SizedBox(height: 12),
+              ],
+              if (forJob != null)
+                KdButton(label: 'Invite to "${forJob!.title}"', icon: Icons.mail_outline_rounded, onPressed: () => showInviteSheet(context, ref, job: forJob!, talent: t))
+              else
+                KdButton(label: 'Invite to a job', icon: Icons.mail_outline_rounded, onPressed: () => showInvitePicker(context, ref, talent: t)),
+              const SizedBox(height: 8),
               KdButton.secondary(label: 'Message ${t.fullName.split(' ').first}', icon: Icons.chat_bubble_outline_rounded, onPressed: () => _message(context, ref)),
               const SizedBox(height: 8),
               KdButton.secondary(label: t.saved ? 'Saved. Tap to remove' : 'Save this talent', icon: t.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, onPressed: () => _toggleSave(context, ref, t)),

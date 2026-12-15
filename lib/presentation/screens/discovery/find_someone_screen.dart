@@ -22,6 +22,7 @@ import '../../widgets/kit/kd_toast.dart';
 import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/status_pill.dart';
 import 'browse_talents_screen.dart';
+import 'invite_picker.dart';
 import 'talent_profile_screen.dart';
 
 String _promiseText(ShortlistPromise p) => p.hours == null
@@ -94,7 +95,15 @@ class _RequestCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(padding: const EdgeInsets.only(left: 4, bottom: 4), child: Text('Why: ${p.reason}', style: AppTextStyles.bodySmall.copyWith(color: AppColors.text2))),
-              TalentCardView(talent: p.talent, onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TalentProfileScreen(talentId: p.talent.id)))),
+              Consumer(
+                builder: (context, ref, _) => TalentCardView(
+                  talent: p.talent,
+                  onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TalentProfileScreen(talentId: p.talent.id))),
+                  onInvite: () => showInvitePicker(context, ref, talent: p.talent),
+                  inviteLabel: 'Invite to a job',
+                  showInvited: true,
+                ),
+              ),
             ]),
           ),
       ],

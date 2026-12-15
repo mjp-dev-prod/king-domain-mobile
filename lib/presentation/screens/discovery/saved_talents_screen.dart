@@ -11,6 +11,7 @@ import '../../widgets/kit/kd_toast.dart';
 import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/status_pill.dart';
 import 'browse_talents_screen.dart';
+import 'invite_picker.dart';
 import 'talent_profile_screen.dart';
 
 /// Talents a client saved, to hire again or invite later (PRD §3.2).
@@ -51,6 +52,9 @@ class SavedTalentsScreen extends ConsumerWidget {
                     talent: list[i],
                     onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TalentProfileScreen(talentId: list[i].id))),
                     onSave: () => _unsave(context, ref, list[i]),
+                    onInvite: () => showInvitePicker(context, ref, talent: list[i]),
+                    inviteLabel: 'Invite to a job',
+                    showInvited: true,
                   ),
                 ),
               ),

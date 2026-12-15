@@ -9,7 +9,8 @@ import '../../widgets/kit/kd_button.dart';
 import '../../widgets/kit/kd_sheet.dart';
 import '../../widgets/kit/kd_toast.dart';
 
-/// Invite one talent to a job: up to 20 per job, each valid for 72 hours. No contact details in the note (D18).
+/// Invite one talent to a job: up to 20 per job, each valid for 72 hours. Links are fine in the note; contact details
+/// are not (D18).
 Future<void> showInviteSheet(BuildContext context, WidgetRef ref, {required Job job, required TalentCard talent}) async {
   final message = TextEditingController();
   await showKdSheet(
@@ -19,7 +20,13 @@ Future<void> showInviteSheet(BuildContext context, WidgetRef ref, {required Job 
       lead: 'They are told now and have 72 hours to look. An invited talent can apply even if the job has paused. You can invite up to 20 people to one job.',
       children: [
         const SizedBox(height: 12),
-        KdTextField(controller: message, label: 'A short note (optional)', hintText: 'Why their work fits', maxLines: 3),
+        KdTextField(
+          controller: message,
+          label: 'A short note (optional)',
+          hintText: 'Why their work fits',
+          helperText: 'Links are fine; no phone numbers, emails, chat-app links or payment talk.',
+          maxLines: 3,
+        ),
         const SizedBox(height: 14),
         KdButton(
           label: 'Send invitation',

@@ -203,6 +203,71 @@ final applicantsProvider = FutureProvider.autoDispose.family<ApplicantsData, Str
   );
 });
 
+// ── Inviting from anywhere (client) ─────────────────────
+
+/// One invitation a client sent on a job, as GET /jobs/:id/invitations reports it.
+class SentInvitation {
+  final String talentId;
+  final String status;
+  final DateTime expiresAt;
+  const SentInvitation({required this.talentId, required this.status, required this.expiresAt});
+
+  /// Pending and not run out: the talent can still answer it.
+  bool get open => status == 'pending' && expiresAt.isAfter(DateTime.now());
+}
+
+/// The invitations a client sent on one of their jobs.
+final jobInvitationsProvider = FutureProvider.family<List<SentInvitation>, String>((ref, jobId) async {
+  final data = await ApiClient.instance.get('/jobs/$jobId/invitations') as Map<String, dynamic>;
+  return [
+    for (final i in data['invitations'] as List)
+      SentInvitation(
+        talentId: ((i as Map<String, dynamic>)['talent'] as Map<String, dynamic>)['id'] as String,
+        status: i['status'] as String,
+        expiresAt: DateTime.parse(i['expiresAt'] as String),
+      ),
+  ];
+});
+
+/// How many of the client's newest open jobs are checked, as the web app does: a client rarely has more open at once.
+const inviteJobsChecked = 8;
+
+/// A client's job a talent could be invited to, and where that talent already stands on it.
+class InviteOption {
+  final Job job;
+
+  /// A pending invitation to this talent on this job, still open.
+  final SentInvitation? invited;
+
+  /// The talent already applied: inviting would say nothing new.
+  final bool applied;
+  const InviteOption({required this.job, this.invited, this.applied = false});
+  bool get canInvite => invited == null && !applied;
+}
+
+/// The client's open jobs that take applications (a skill, live, nobody picked), newest first.
+List<Job> invitableJobs(List<Job> jobs, String? clientId) => [
+      for (final j in jobs)
+        if (j.clientId == clientId && !j.closed && j.awardedApplicationId == null && j.isStructured && !j.heldForScreening && !j.needsChange) j,
+    ]..sort((a, b) => b.postedAt.compareTo(a.postedAt));
+
+/// For one talent: each of the client's open jobs, and whether this talent was already invited to it or applied.
+/// The API has no "invited by me" on a talent, so it is read from each job's invitations and applicants.
+final inviteOptionsProvider = FutureProvider.autoDispose.family<List<InviteOption>, String>((ref, talentId) async {
+  final clientId = ref.watch(authProvider.select((s) => s.user?.id));
+  final jobs = invitableJobs(await ref.watch(jobsProvider.future), clientId).take(inviteJobsChecked).toList();
+  final out = <InviteOption>[];
+  for (final j in jobs) {
+    final invites = await ref.watch(jobInvitationsProvider(j.id).future);
+    final apps = await ref.watch(applicantsProvider(j.id).future);
+    final invited = invites.where((i) => i.talentId == talentId && i.open).firstOrNull;
+    final applied = apps.applications.any((a) => a.talentId == talentId);
+    out.add(InviteOption(job: j, invited: invited, applied: applied));
+  }
+  kdLog('invite', 'options talent=$talentId jobs=${jobs.length} invited=${out.where((o) => o.invited != null).length} applied=${out.where((o) => o.applied).length}');
+  return out;
+});
+
 // ── Actions ──────────────────────────────────────────────
 
 class DiscoveryActions {
@@ -264,6 +329,8 @@ class DiscoveryActions {
 
   Future<void> invite(String jobId, String talentId, {String? message}) async {
     await _api.post('/jobs/$jobId/invitations', body: {'talentId': talentId, if (message != null && message.trim().isNotEmpty) 'message': message.trim()});
+    // "Invited to <job>" shows at once wherever this talent appears, and the job is not offered again.
+    _ref.invalidate(jobInvitationsProvider(jobId));
   }
 
   Future<void> setSaved(String talentId, {required bool saved}) async {
