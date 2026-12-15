@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:king_domain/core/theme/app_theme.dart';
 import 'package:king_domain/data/models/discovery.dart';
 import 'package:king_domain/data/models/job.dart';
 import 'package:king_domain/presentation/providers/discovery_provider.dart';
 import 'package:king_domain/presentation/providers/seen_provider.dart';
+import 'package:king_domain/data/models/contract_history.dart';
+import 'package:king_domain/data/models/talent_profile.dart';
+import 'package:king_domain/presentation/providers/jobs_provider.dart';
+import 'package:king_domain/presentation/providers/talent_profile_provider.dart';
+import 'package:king_domain/presentation/screens/contracts/contract_detail_screen.dart';
 import 'package:king_domain/presentation/screens/discovery/invite_picker.dart';
+import 'package:king_domain/presentation/screens/shell/app_shell.dart';
 import 'package:king_domain/presentation/widgets/kit/server_waking.dart';
 
 Job _job(String id, {String client = 'c1', int applicants = 0, String? mine, String? contract, String? skill = 'video_editing', bool closed = false, String title = 'A job'}) => Job.fromJson({
@@ -23,6 +32,29 @@ Job _job(String id, {String client = 'c1', int applicants = 0, String? mine, Str
       'skillKey': ?skill,
       if (closed) 'closedAt': '2026-12-02T00:00:00Z',
     });
+
+class _Jobs extends JobsNotifier {
+  _Jobs(this.jobs);
+  final List<Job> jobs;
+  @override
+  Future<List<Job>> build() async => jobs;
+}
+
+/// Storage whose read answers only when the test says, to open a pick before the record is read.
+class _SlowStorage extends FlutterSecureStorage {
+  _SlowStorage();
+  final readDone = Completer<String?>();
+  final written = <String, String?>{};
+  @override
+  Future<String?> read({required String key, IOSOptions? iOptions, AndroidOptions? aOptions, LinuxOptions? lOptions, WebOptions? webOptions, MacOsOptions? mOptions, WindowsOptions? wOptions}) => readDone.future;
+  @override
+  Future<void> write({required String key, required String? value, IOSOptions? iOptions, AndroidOptions? aOptions, LinuxOptions? lOptions, WebOptions? webOptions, MacOsOptions? mOptions, WindowsOptions? wOptions}) async => written[key] = value;
+}
+
+class _Profile extends TalentProfileNotifier {
+  @override
+  Future<TalentProfile> build() async => const TalentProfile(payoutAccount: PayoutAccount(accountName: 'ADA OBI', accountNumberLast4: '6789'));
+}
 
 TalentCard _talent() => TalentCard.fromJson({'id': 't1', 'fullName': 'Tunde Bello'});
 
@@ -55,6 +87,54 @@ void main() {
       InvitationItem inv(String? mine) => InvitationItem.fromJson({'id': 'i1', 'status': 'pending', 'expiresAt': at, 'job': {..._jobJson(), 'myApplicationStatus': ?mine}});
       expect(inv(null).waitingOnYou, isTrue);
       expect(inv('pending').waitingOnYou, isFalse);
+    });
+  });
+
+  group('a pick is seen wherever it is opened', () {
+    testWidgets('the contract screen marks a fresh pick seen when it loads, however it was reached', (tester) async {
+      final pick = _job('j1', mine: 'selected', contract: 'awaitingPayment');
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          seenProvider.overrideWith((ref) => SeenNotifier('t1', storage: _SlowStorage()..readDone.complete(null))),
+          jobsProvider.overrideWith(() => _Jobs([pick])),
+          talentProfileProvider.overrideWith(_Profile.new),
+          contractHistoryProvider('j1').overrideWith((ref) async => const ContractHistory()),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
+          home: const ContractDetailScreen(jobId: 'j1'),
+        ),
+      ));
+      final container = ProviderScope.containerOf(tester.element(find.byType(ContractDetailScreen)));
+      expect(container.read(seenProvider).picks, isEmpty);
+      await tester.pumpAndSettle();
+      expect(container.read(seenProvider).picks, contains('j1'));
+      expect(countNews([pick], client: false, ownerId: null, seen: container.read(seenProvider).copyWith(baselined: true)), 0);
+    });
+
+    test('a pick opened before the stored record was read (a push that launched the app) is kept and saved', () async {
+      final storage = _SlowStorage();
+      final seen = SeenNotifier('t1', storage: storage);
+      seen.markPickSeen('j1');
+      storage.readDone.complete('{"picks":["j0"],"applicants":{},"baselined":true}');
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(seen.state.loaded, isTrue);
+      expect(seen.state.picks, {'j0', 'j1'});
+      expect(storage.written['kd_seen_v1_t1'], contains('j1'));
+      seen.dispose();
+    });
+  });
+
+  group('the Post tab after a post was sent', () {
+    test('leaving the confirmation, or tapping Post again, starts a fresh post; a form being typed is never reset', () {
+      expect(postTabShouldReset(confirmed: true, from: 2, to: 0, postIndex: 2), isTrue, reason: 'See my jobs, or another tab');
+      expect(postTabShouldReset(confirmed: true, from: 2, to: 2, postIndex: 2), isTrue, reason: 'Post tapped again');
+      expect(postTabShouldReset(confirmed: false, from: 2, to: 0, postIndex: 2), isFalse, reason: 'nothing sent: keep what is typed');
+      expect(postTabShouldReset(confirmed: false, from: 2, to: 2, postIndex: 2), isFalse);
     });
   });
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/debug_log.dart';
@@ -76,7 +77,14 @@ class SeenNotifier extends StateNotifier<Seen> {
       // No storage (a test) or a broken value: start again from a fresh baseline.
       kdLog('badges', 'seen record not read ($e), starting fresh');
     }
-    if (mounted) state = next;
+    // A pick opened before the record was read (a push that launched the app) is not lost.
+    if (_openedEarly.isNotEmpty) next = next.copyWith(picks: {...next.picks, ..._openedEarly});
+    if (!mounted) return;
+    if (_openedEarly.isNotEmpty) {
+      _write(next);
+    } else {
+      state = next;
+    }
     kdLog('badges', 'seen loaded owner=$_owner baselined=${next.baselined} picks=${next.picks.length} applicantJobs=${next.applicants.length}');
   }
 
@@ -100,9 +108,12 @@ class SeenNotifier extends StateNotifier<Seen> {
     _write(state.copyWith(picks: {...state.picks, ...picks}, applicants: {...applicants, ...state.applicants}, baselined: true));
   }
 
+  final _openedEarly = <String>{};
+
   /// The talent opened a job they were picked for: its "picked" news has been seen.
   void markPickSeen(String jobId) {
     if (state.picks.contains(jobId)) return;
+    if (!state.loaded) _openedEarly.add(jobId);
     kdLog('badges', 'pick seen job=$jobId');
     _write(state.copyWith(picks: {...state.picks, jobId}));
   }
@@ -114,6 +125,18 @@ class SeenNotifier extends StateNotifier<Seen> {
     kdLog('badges', 'applicants seen job=$jobId before=${before ?? 'none'} now=$count');
     _write(state.copyWith(applicants: {...state.applicants, jobId: count}));
   }
+}
+
+/// The one place that decides a pick has been seen: the screens that show it call this when they load (the contract
+/// screen, and the job page that says "You were selected"), so it clears however they were reached: the Work tab, a
+/// push, Messages, a job link.
+void notePickOpened(WidgetRef ref, Job job) {
+  if (job.applicationStatus != JobApplicationStatus.accepted || ref.read(seenProvider).picks.contains(job.id)) return;
+  final seen = ref.read(seenProvider.notifier);
+  // After this frame: a provider must not change while a screen is being built.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (seen.mounted) seen.markPickSeen(job.id);
+  });
 }
 
 final seenProvider = StateNotifierProvider<SeenNotifier, Seen>((ref) => SeenNotifier(ref.watch(authProvider.select((s) => s.user?.id))));

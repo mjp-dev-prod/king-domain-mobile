@@ -10,6 +10,7 @@ import '../../../data/models/discovery.dart';
 import '../../../data/models/job.dart';
 import '../../providers/discovery_provider.dart';
 import '../../providers/jobs_provider.dart';
+import '../../providers/seen_provider.dart';
 import '../../providers/skill_submissions_provider.dart';
 import '../../providers/talent_profile_provider.dart';
 import '../../widgets/brief/brief_form.dart';
@@ -75,6 +76,8 @@ class JobDetailScreen extends ConsumerWidget {
       );
     }
 
+    // "You were selected" is shown here: that counts as seeing the pick, wherever the page was opened from.
+    notePickOpened(ref, job);
     final verified = canApplyTo(job, hub: hub);
     final hasPayout = profile?.payoutAccount != null;
     final applied = job.applicationStatus != JobApplicationStatus.notApplied;

@@ -11,6 +11,7 @@ import '../../../data/api_client.dart';
 import '../../../data/models/contract_history.dart';
 import '../../../data/models/job.dart';
 import '../../providers/jobs_provider.dart';
+import '../../providers/seen_provider.dart';
 import '../../providers/talent_profile_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
 import '../../widgets/contract/lifecycle_stepper.dart';
@@ -51,6 +52,7 @@ class ContractDetailScreen extends ConsumerWidget {
         data: (jobs) {
           final job = jobs.where((j) => j.id == jobId).firstOrNull;
           if (job == null || job.contractStatus == null) return const _Message('This job has no contract yet.');
+          notePickOpened(ref, job);
           return LiveClock(builder: (_) => _TalentContract(job: job));
         },
       ),
