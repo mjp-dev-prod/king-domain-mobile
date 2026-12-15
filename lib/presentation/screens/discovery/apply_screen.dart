@@ -45,6 +45,11 @@ class _ApplyScreenState extends ConsumerState<ApplyScreen> {
   late final List<TextEditingController> _screening = [for (final _ in widget.job.screeningQuestions) TextEditingController()];
   final Set<String> _picked = {};
   String? _answerError;
+
+  /// Where each inline error sits, so a refused send scrolls the first one into view (the button is far below).
+  final _answerKey = GlobalKey();
+  final _piecesKey = GlobalKey();
+  final _screeningKey = GlobalKey();
   String? _piecesError;
   String? _screeningError;
   String? _formError;
@@ -80,7 +85,17 @@ class _ApplyScreenState extends ConsumerState<ApplyScreen> {
       _piecesError = _picked.isEmpty ? 'Choose 1 to 3 pieces of your verified work to show.' : null;
       _screeningError = _screening.any((c) => c.text.trim().isEmpty) ? 'Answer every question the client asked.' : null;
     });
-    return _answerError == null && _piecesError == null && _screeningError == null;
+    final ok = _answerError == null && _piecesError == null && _screeningError == null;
+    if (!ok) {
+      final first = _answerError != null ? _answerKey : _piecesError != null ? _piecesKey : _screeningKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = first.currentContext;
+        if (c == null || !c.mounted) return;
+        final reduce = MediaQuery.maybeDisableAnimationsOf(c) ?? false;
+        Scrollable.ensureVisible(c, alignment: .3, duration: reduce ? Duration.zero : const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+      });
+    }
+    return ok;
   }
 
   Future<void> _send() async {
@@ -131,7 +146,7 @@ class _ApplyScreenState extends ConsumerState<ApplyScreen> {
           ),
           const SizedBox(height: 16),
           KdTextField(controller: _answer, label: 'Why you, for this brief', hintText: 'What you would do and why it fits your work', maxLines: 6),
-          if (_answerError != null) _Error(_answerError!),
+          if (_answerError != null) KeyedSubtree(key: _answerKey, child: _Error(_answerError!)),
           const SizedBox(height: 20),
           Text('Show your best work for this job', style: AppTextStyles.title),
           const SizedBox(height: 4),
@@ -171,13 +186,13 @@ class _ApplyScreenState extends ConsumerState<ApplyScreen> {
                 ),
               ),
             ),
-          if (_piecesError != null) _Error(_piecesError!),
+          if (_piecesError != null) KeyedSubtree(key: _piecesKey, child: _Error(_piecesError!)),
           if (job.screeningQuestions.isNotEmpty) ...[
             const SizedBox(height: 20),
             Text("The client's questions", style: AppTextStyles.title),
             const SizedBox(height: 10),
             for (var i = 0; i < job.screeningQuestions.length; i++) Padding(padding: const EdgeInsets.only(bottom: 12), child: KdTextField(controller: _screening[i], label: job.screeningQuestions[i], maxLines: 3)),
-            if (_screeningError != null) _Error(_screeningError!),
+            if (_screeningError != null) KeyedSubtree(key: _screeningKey, child: _Error(_screeningError!)),
           ],
           const SizedBox(height: 20),
           Text('${job.clientName} will see your name, your verified skills and facts, the pieces you chose and your answers. They never see your contact details.', style: AppTextStyles.hint),

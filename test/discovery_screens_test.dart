@@ -514,9 +514,11 @@ void main() {
       await t.pumpWidget(_app(ApplyScreen(job: _job(questions: const ['Have you edited reels before?'])), extra: over()));
       await t.settle();
       await t.pressButton('Send application');
+      await t.settle();
+      // The button is far below the first mistake: the page scrolls back to it.
       expect(find.textContaining('at least 20 characters'), findsOneWidget);
-      expect(find.text('Choose 1 to 3 pieces of your verified work to show.'), findsOneWidget);
-      expect(find.text('Answer every question the client asked.'), findsOneWidget);
+      expect(find.text('Choose 1 to 3 pieces of your verified work to show.', skipOffstage: false), findsOneWidget);
+      expect(find.text('Answer every question the client asked.', skipOffstage: false), findsOneWidget);
       expect(_Actions.calls, isEmpty);
     });
 
