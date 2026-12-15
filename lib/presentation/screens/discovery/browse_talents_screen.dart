@@ -237,7 +237,7 @@ class TalentCardView extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.fullName, style: AppTextStyles.title),
+                NameWithStudentTag(t.fullName, student: t.student),
                 Text(t.headline ?? t.lastActiveText, style: AppTextStyles.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),

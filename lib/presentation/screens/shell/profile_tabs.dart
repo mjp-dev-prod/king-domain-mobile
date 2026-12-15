@@ -125,6 +125,9 @@ List<Widget> _nextStep(BuildContext context, List<SetupStep>? steps) {
 
 /// Talent's profile tab (prototypes/palette-explorer.html, screen 04). Only
 /// real data: no "jobs done" or "earned" figures until the backend has them.
+/// Shown on a talent's own profile when they don't have the Student tag.
+const studentNote = 'Talents who sign up with a school email get a Student tag that clients can see.';
+
 class TalentProfileTab extends ConsumerWidget {
   const TalentProfileTab({super.key});
 
@@ -132,6 +135,7 @@ class TalentProfileTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(talentProfileProvider);
     final name = ref.watch(authProvider).user?.fullName ?? '';
+    final student = ref.watch(authProvider).user?.student ?? false;
 
     if (profileAsync.isLoading && !profileAsync.hasValue) {
       return ListView(
@@ -164,6 +168,12 @@ class TalentProfileTab extends ConsumerWidget {
             const SizedBox(height: 2),
             Text(p.headline, textAlign: TextAlign.center, style: AppTextStyles.bodySmall.copyWith(fontSize: 13.5)),
           ],
+          const SizedBox(height: 8),
+          // The same plain tag clients see; without it, one line on how it is earned (there is no way to add it later).
+          if (student)
+            const Center(child: StatusPill('Student'))
+          else
+            Text(studentNote, textAlign: TextAlign.center, style: AppTextStyles.bodySmall.copyWith(color: AppColors.text3)),
           if (verifiedSkills.isNotEmpty) ...[
             const SizedBox(height: 12),
             Wrap(

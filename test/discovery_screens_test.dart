@@ -18,6 +18,8 @@ import 'package:king_domain/presentation/providers/skill_submissions_provider.da
 import 'package:king_domain/presentation/providers/talent_profile_provider.dart';
 import 'package:king_domain/presentation/screens/client/applicant_panel_card.dart';
 import 'package:king_domain/presentation/widgets/kit/kd_button.dart';
+import 'package:king_domain/presentation/widgets/kit/kd_card.dart';
+import 'package:king_domain/presentation/widgets/kit/status_pill.dart';
 import 'package:king_domain/presentation/screens/client/post_job_flow.dart';
 import 'package:king_domain/presentation/screens/discovery/apply_screen.dart';
 import 'package:king_domain/presentation/screens/discovery/browse_talents_screen.dart';
@@ -114,7 +116,7 @@ Job _job({String id = 'j1', String title = 'Reels for a salon', bool structured 
   brief: structured ? const {'deliverables': 'Three 30 second reels', 'quantity': 3, 'usageRights': 'organic'} : const {},
 );
 
-TalentCard _talent({String id = 't1', String name = 'Tobi Adeleke', bool isNew = false, bool saved = false, int done = 0}) => TalentCard(
+TalentCard _talent({String id = 't1', String name = 'Tobi Adeleke', bool isNew = false, bool saved = false, int done = 0, bool student = false}) => TalentCard(
   id: id,
   fullName: name,
   headline: 'Reels and shorts',
@@ -126,6 +128,7 @@ TalentCard _talent({String id = 't1', String name = 'Tobi Adeleke', bool isNew =
   lastActive: 'today',
   identityVerified: true,
   saved: saved,
+  student: student,
 );
 
 class _Talents extends TalentsNotifier {
@@ -578,6 +581,24 @@ void main() {
       expect(find.text('Active today'), findsWidgets);
       expect(find.text('Invite to this job'), findsNothing);
       expect(find.textContaining('score'), findsNothing);
+    });
+
+    dtest('a talent who signed up with a school email has a plain Student tag beside their name, others do not', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: BrowseTalentsScreen()), role: 'client', extra: [talentsProvider.overrideWith(() => _Talents([_talent(student: true), _talent(id: 't2', name: 'Ada Eze')]))]));
+      await t.settle();
+      final tag = find.widgetWithText(StatusPill, 'Student');
+      expect(tag, findsOneWidget);
+      expect(t.widget<StatusPill>(tag).tone, KdTone.plain, reason: 'not green (verified) and not gold (money)');
+      expect(find.ancestor(of: tag, matching: find.byType(NameWithStudentTag)), findsOneWidget, reason: 'beside the name');
+      expect(t.widget<NameWithStudentTag>(find.byType(NameWithStudentTag).first).name, 'Tobi Adeleke');
+    });
+
+    test('the Student flag is read from the card and defaults to off', () {
+      final base = {'id': 't', 'fullName': 'A', 'verifiedSkills': [], 'completedJobs': 0, 'lastActive': 'today'};
+      expect(TalentCard.fromJson({...base, 'student': true}).student, isTrue);
+      expect(TalentCard.fromJson(base).student, isFalse);
+      expect(TalentCard.fromJson({...base, 'student': true}).copyWith(saved: true).student, isTrue);
+      expect(AuthUser.fromJson({'id': 'u', 'email': 'a@b.ng', 'role': 'talent', 'fullName': 'A', 'student': true}).student, isTrue);
     });
 
     dtest('invited from a job: Invite opens a sheet with a note and sends it', (t) async {

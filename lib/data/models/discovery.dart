@@ -332,6 +332,9 @@ class TalentCard {
   final bool identityVerified;
   final bool saved;
 
+  /// Signed up with a verified school email: clients see a plain Student tag. Only the yes/no; never the address.
+  final bool student;
+
   /// "within an hour" and so on: the median of real first replies, shown only after 3 conversations (D24).
   final String? responseTime;
 
@@ -348,6 +351,7 @@ class TalentCard {
     required this.lastActive,
     required this.identityVerified,
     required this.saved,
+    this.student = false,
     this.responseTime,
   });
 
@@ -375,6 +379,7 @@ class TalentCard {
       lastActive: j['lastActive'] as String? ?? 'earlier',
       identityVerified: j['identityVerified'] as bool? ?? false,
       saved: j['saved'] as bool? ?? false,
+      student: j['student'] as bool? ?? false,
       responseTime: (j['responseTime'] as Map?)?['label'] as String?,
     );
   }
@@ -399,6 +404,7 @@ class TalentCard {
     lastActive: lastActive,
     identityVerified: identityVerified,
     saved: saved ?? this.saved,
+    student: student,
     responseTime: responseTime,
   );
 }

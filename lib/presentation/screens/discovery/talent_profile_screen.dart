@@ -71,7 +71,7 @@ class TalentProfileScreen extends ConsumerWidget {
           return ListView(
             padding: EdgeInsets.fromLTRB(AppDimensions.gutter, MediaQuery.paddingOf(context).top + 8, AppDimensions.gutter, 40),
             children: [
-              ContractHeader(title: t.fullName, sub: t.headline ?? t.lastActiveText, pill: t.newOnKingDomain ? StatusPill('New on ${AppBrand.name}', tone: KdTone.brand) : StatusPill(t.lastActiveText)),
+              ContractHeader(title: t.fullName, titleTag: t.student ? const StatusPill('Student') : null, sub: t.headline ?? t.lastActiveText, pill: t.newOnKingDomain ? StatusPill('New on ${AppBrand.name}', tone: KdTone.brand) : StatusPill(t.lastActiveText)),
               const SizedBox(height: 16),
               RiseIn(
                 child: KdCard(
