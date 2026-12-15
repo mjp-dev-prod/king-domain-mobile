@@ -15,6 +15,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/discovery_provider.dart';
 import '../../providers/skill_submissions_provider.dart';
 import '../../providers/skills_provider.dart';
+import '../../providers/talent_profile_provider.dart';
 import '../../widgets/kit/kd_auth.dart';
 import '../../widgets/kit/kd_button.dart';
 import '../../widgets/kit/kd_card.dart';
@@ -34,6 +35,9 @@ import 'job_detail_screen.dart';
 
 /// Whether this talent is verified in the job's skill. The old proof-of-work flow was retired on 2026-11-09 (Victor), so
 /// a job from before skills, which has no skill, cannot be applied to.
+/// What the talent's feed shows: every job that can take an application, plus any old one they already applied to.
+List<Job> visibleFeedJobs(List<Job> jobs) => [for (final j in jobs) if (j.isStructured || j.applicationStatus != JobApplicationStatus.notApplied) j];
+
 bool canApplyTo(Job job, {SkillHub? hub}) {
   if (job.skillKey == null) return false;
   return hub?.skills.any((s) => s.skillKey == job.skillKey && s.state == SkillState.verified) ?? false;
@@ -137,13 +141,24 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
     final asks = ref.watch(shortlistAsksProvider).valueOrNull?.where((a) => a.available == null).length ?? 0;
     bool canApply(Job j) => canApplyTo(j, hub: hub);
 
+    // A talent's payout account, for the "You qualify · add a payout account" line. While it loads, nothing is claimed.
+    final profileAsync = ref.watch(talentProfileProvider);
+    final hasPayout = profileAsync.valueOrNull == null || profileAsync.valueOrNull!.payoutAccount != null;
+
     final Widget body;
     final state = feed.valueOrNull;
+    // Jobs from before jobs asked for a skill can never take an application, and the API still lists them. They are left
+    // out here, unless the talent already applied to one, so the feed never offers a job nobody can apply to.
+    final jobs = state == null ? const <Job>[] : visibleFeedJobs(state.jobs);
+    if (state != null && jobs.isEmpty && state.jobs.isNotEmpty && state.nextCursor != null && !state.loadingMore && state.moreError == null) {
+      // A page that held only old jobs: fetch the next one instead of showing an empty feed.
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(ref.read(feedProvider.notifier).loadMore()));
+    }
     if (feed.isLoading && state == null) {
       body = const Column(children: [SkeletonCard(), SizedBox(height: 12), SkeletonCard(), SizedBox(height: 12), SkeletonCard()]);
     } else if (feed.hasError && state == null) {
       body = ErrorState(message: "Couldn't load jobs. Check your connection and try again.", onRetry: () => ref.read(feedProvider.notifier).refresh());
-    } else if (state!.jobs.isEmpty && !filters.isEmpty) {
+    } else if (jobs.isEmpty && !filters.isEmpty && !state!.loadingMore) {
       body = EmptyState(
         icon: Icons.search_off_rounded,
         title: 'No jobs match',
@@ -151,7 +166,7 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
         actionLabel: 'Clear filters',
         onAction: _clearAll,
       );
-    } else if (state.jobs.isEmpty) {
+    } else if (jobs.isEmpty && !state!.loadingMore) {
       body = EmptyState(
         icon: Icons.work_outline_rounded,
         title: 'No open jobs right now',
@@ -162,16 +177,16 @@ class _JobFeedScreenState extends ConsumerState<JobFeedScreen> {
     } else {
       body = Column(
         children: [
-          for (var i = 0; i < state.jobs.length; i++)
+          for (var i = 0; i < jobs.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: RiseIn(
-                key: ValueKey(state.jobs[i].id),
+                key: ValueKey(jobs[i].id),
                 delay: Duration(milliseconds: 40 * i.clamp(0, 6)),
-                child: JobCard(job: state.jobs[i], canApply: canApply(state.jobs[i]), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: state.jobs[i].id)))),
+                child: JobCard(job: jobs[i], canApply: canApply(jobs[i]), hasPayout: hasPayout, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: jobs[i].id)))),
               ),
             ),
-          if (state.loadingMore) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)))),
+          if (state!.loadingMore) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)))),
           if (state.moreError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -441,8 +456,11 @@ class _Switch extends StatelessWidget {
 class JobCard extends StatelessWidget {
   final Job job;
   final bool canApply;
+
+  /// Whether the talent has a payout account. A verified talent without one is told on the card, before they open it.
+  final bool hasPayout;
   final VoidCallback onTap;
-  const JobCard({super.key, required this.job, required this.canApply, required this.onTap});
+  const JobCard({super.key, required this.job, required this.canApply, this.hasPayout = true, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -451,9 +469,12 @@ class JobCard extends StatelessWidget {
       JobApplicationStatus.accepted => const StatusPill('You were selected', tone: KdTone.ok, icon: Icons.check_rounded),
       JobApplicationStatus.rejected => const StatusPill('Not selected'),
       JobApplicationStatus.notApplied =>
-        job.paused ? const StatusPill('Paused', tone: KdTone.warn, icon: Icons.pause_circle_outline_rounded)
+        // A job from before skills can never take an application: never suggest an action that cannot work.
+        !job.isStructured ? const StatusPill('Not taking applications', icon: Icons.block_outlined)
+        : job.paused ? const StatusPill('Paused', tone: KdTone.warn, icon: Icons.pause_circle_outline_rounded)
+        : canApply && !hasPayout ? const StatusPill('You qualify · add a payout account', tone: KdTone.brand, icon: Icons.account_balance_outlined)
         : canApply ? const StatusPill('You qualify', tone: KdTone.ok, icon: Icons.verified_outlined)
-        : const StatusPill('Needs verified proof', icon: Icons.lock_outline_rounded),
+        : const StatusPill('Needs a verified skill', icon: Icons.lock_outline_rounded),
     };
     return KdCard(
       onTap: onTap,
@@ -478,11 +499,16 @@ class JobCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(job.title, style: AppTextStyles.bodyLarge.copyWith(fontWeight: FontWeight.w700, height: 1.3)),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: Text(job.clientName, style: AppTextStyles.bodySmall, overflow: TextOverflow.ellipsis)),
-              fact,
-            ],
+          // The fact may take most of the row, but never all of it: a long one ("You qualify · add a payout account")
+          // shortens on a 360 dp phone instead of overflowing, and the client's name keeps some room.
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(child: Text(job.clientName, style: AppTextStyles.bodySmall, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 8),
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .7), child: fact),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           const Divider(),

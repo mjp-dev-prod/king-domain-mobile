@@ -110,7 +110,7 @@ void main() {
 
     expect(find.text('Job a'), findsOneWidget);
     expect(find.text('You qualify'), findsOneWidget, reason: 'verified in Graphic design');
-    expect(find.text('Needs verified proof'), findsOneWidget, reason: 'not verified in Web development');
+    expect(find.text('Needs a verified skill'), findsOneWidget, reason: 'not verified in Web development');
     expect(find.text('Job b'), findsOneWidget);
     // Which jobs appear is the server's call now (filters, paging, jobs filled by someone else): see the backend suite.
   });

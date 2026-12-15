@@ -112,4 +112,13 @@ void main() {
     });
   });
 
+  group('a job from before skills', () {
+    testWidgets('says plainly that it is not taking applications, with no false promise about the rest of the list', (tester) async {
+      await _show(tester, const JobDetailScreen(jobId: 'j1'), [_job()]);
+      expect(find.text('Not taking applications'), findsWidgets);
+      expect(find.textContaining('no one can apply to it'), findsOneWidget);
+      expect(find.textContaining('Other jobs in the list'), findsNothing);
+      expect(find.text('Apply for this job'), findsNothing);
+    });
+  });
 }

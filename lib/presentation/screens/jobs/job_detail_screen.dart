@@ -156,7 +156,7 @@ class JobDetailScreen extends ConsumerWidget {
                 if (!applied && !filled && !closed)
                   KdButton(
                     label: !job.isStructured
-                        ? 'Not open for applications'
+                        ? 'Not taking applications'
                         : !verified
                         ? 'Verify this skill to apply'
                         : !hasPayout
@@ -164,9 +164,17 @@ class JobDetailScreen extends ConsumerWidget {
                             : (job.paused && detail?.invitation == null)
                                 ? 'Applications are paused'
                                 : 'Apply for this job',
-                    onPressed: job.isStructured && verified && hasPayout && (!job.paused || detail?.invitation != null)
-                        ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ApplyScreen(job: job)))
-                        : null,
+                    // The button does the next thing that moves the talent towards applying, never sits greyed out when
+                    // there is something they can do: verify, then add a payout account, then apply.
+                    onPressed: !job.isStructured
+                        ? null
+                        : !verified
+                            ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkillsHubScreen()))
+                            : !hasPayout
+                                ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PayoutAccountScreen()))
+                                : (!job.paused || detail?.invitation != null)
+                                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ApplyScreen(job: job)))
+                                    : null,
                   ),
                 if (job.applicationStatus == JobApplicationStatus.pending)
                   Text('${job.clientName} will see your application with your verified proof.', textAlign: TextAlign.center, style: AppTextStyles.hint),
@@ -215,8 +223,8 @@ class JobDetailScreen extends ConsumerWidget {
       return const NoticeCard(
         tone: KdTone.plain,
         icon: Icons.history_toggle_off_rounded,
-        title: 'This job can\'t take applications',
-        body: 'It was posted before jobs asked for a skill, so you can\'t apply to it. Other jobs in the list are open.',
+        title: 'Not taking applications',
+        body: 'It was posted before jobs asked for a skill, so no one can apply to it.',
       );
     }
     if (!verified) {
@@ -225,6 +233,8 @@ class JobDetailScreen extends ConsumerWidget {
         icon: Icons.lock_outline_rounded,
         title: 'Verify ${job.skillOrCategory} to apply',
         body: 'Send two or three pieces of real work. Two reviewers score it, and a person checks it is yours. Then you can apply.',
+        // Said now, not as a surprise at the end: applying also needs somewhere to be paid.
+        footnote: hasPayout ? null : 'You will also need a payout account to apply. You can add it while your work is checked.',
         actions: [
           KdButton(
             label: 'Your skills',
@@ -237,10 +247,10 @@ class JobDetailScreen extends ConsumerWidget {
     }
     if (!hasPayout) {
       return NoticeCard(
-        tone: KdTone.warn,
+        tone: KdTone.brand,
         icon: Icons.account_balance_outlined,
-        title: 'Add a payout account to apply',
-        body: 'It\'s where you\'re paid when the client approves your work.',
+        title: 'You qualify. Add a payout account to apply',
+        body: 'You\'re verified in ${job.skillOrCategory}. A payout account is where you\'re paid when the client approves your work. It takes a minute, and then you can apply here.',
         actions: [
           KdButton(
             label: 'Add bank account',

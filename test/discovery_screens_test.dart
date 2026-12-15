@@ -179,6 +179,11 @@ Widget _app(Widget home, {String role = 'talent', List<Override> extra = const [
   child: MaterialApp(theme: AppTheme.theme, home: home),
 );
 
+class _NoPayoutProfile extends TalentProfileNotifier {
+  @override
+  Future<TalentProfile> build() async => const TalentProfile(headline: 'Editor', bio: 'b', skillCategories: ['Video & media']);
+}
+
 class _StaticProfile extends TalentProfileNotifier {
   @override
   Future<TalentProfile> build() async => const TalentProfile(headline: 'Editor', bio: 'b', skillCategories: ['Video & media'], payoutAccount: PayoutAccount(accountName: 'ADA OBI', accountNumberLast4: '6789'));
@@ -303,8 +308,26 @@ void main() {
       expect(find.text('Paused'), findsOneWidget);
       await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job()], hub: _hub(verified: false))]));
       await t.settle();
-      await t.scrollUntilVisible(find.text('Needs verified proof'), 300, scrollable: find.byType(Scrollable).first);
-      expect(find.text('Needs verified proof'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Needs a verified skill'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Needs a verified skill'), findsOneWidget);
+    });
+
+    dtest('a job from before skills is left out of the feed, unless the talent already applied to it', (t) async {
+      final old = _job(id: 'old', title: 'Old unstructured job', structured: false);
+      final oldApplied = Job.fromJson({'id': 'old2', 'title': 'Old job I applied to', 'category': 'c', 'description': 'd', 'budget': '1', 'createdAt': '2026-10-01T00:00:00Z', 'myApplicationStatus': 'pending'});
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job(), old, oldApplied], hub: _hub())]));
+      await t.settle();
+      expect(find.text('Reels for a salon'), findsOneWidget);
+      expect(find.text('Old unstructured job'), findsNothing);
+      await t.scrollUntilVisible(find.text('Old job I applied to'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Old job I applied to'), findsOneWidget);
+    });
+
+    dtest('a verified talent without a payout account is told on the card, before opening the job', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: JobFeedScreen()), extra: [...discoveryStubs(feed: [_job()], hub: _hub()), talentProfileProvider.overrideWith(() => _NoPayoutProfile())]));
+      await t.settle();
+      await t.scrollUntilVisible(find.text('You qualify · add a payout account'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('You qualify · add a payout account'), findsOneWidget);
     });
 
     dtest('a talent not yet set up sees their first steps at the top, with real progress and the honest cost', (t) async {

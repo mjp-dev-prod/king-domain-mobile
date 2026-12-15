@@ -262,10 +262,11 @@ void main() {
       return tester.widget<KdButton>(find.byType(KdButton).last);
     }
 
-    testWidgets('verified talent without a payout account cannot apply', (tester) async {
+    testWidgets('verified talent without a payout account is told they qualify, and the button leads to adding one', (tester) async {
       final button = await applyButton(tester, const TalentProfile());
-      expect(button.onPressed, isNull);
+      expect(button.onPressed, isNotNull, reason: 'never a greyed-out dead end: it opens the payout account screen');
       expect(button.label, 'Add a payout account to apply');
+      expect(find.text('You qualify. Add a payout account to apply'), findsOneWidget);
       expect(find.text('Add bank account'), findsOneWidget, reason: 'the gate offers the way through');
     });
 
