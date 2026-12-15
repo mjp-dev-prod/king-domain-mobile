@@ -7,6 +7,8 @@ import 'package:king_domain/data/api_client.dart';
 import 'package:king_domain/data/models/skill_submission.dart';
 import 'package:king_domain/presentation/providers/auth_provider.dart';
 import 'package:king_domain/presentation/providers/skill_submissions_provider.dart';
+import 'package:king_domain/presentation/providers/talent_profile_provider.dart';
+import 'package:king_domain/data/models/talent_profile.dart';
 import 'package:king_domain/presentation/screens/skills/skills_hub_screen.dart';
 import 'package:king_domain/presentation/screens/skills/skills_row.dart';
 import 'package:king_domain/presentation/screens/skills/submission_screen.dart';
@@ -54,6 +56,11 @@ class _Actions extends SubmissionActions {
 
   @override
   Future<void> deleteFile(String id, String fileId) async => calls.add('deleteFile $fileId');
+}
+
+class _NoPayout extends TalentProfileNotifier {
+  @override
+  Future<TalentProfile> build() async => const TalentProfile(headline: 'Editor', bio: 'b', skillCategories: ['Video & media']);
 }
 
 class _Gateway implements FileGateway {
@@ -190,6 +197,13 @@ void main() {
       expect(h.result!.outcome, SubmissionStatus.notYet);
       expect(h.result!.lines.single.score, 1);
       expect(h.result!.comments, ['Too loud']);
+    });
+
+    test('a live link counts as finished work, so "0 finished" never shows next to a piece that has one', () {
+      expect(finishedText(0, hasLiveLink: true), 'Finished: live link');
+      expect(finishedText(2, hasLiveLink: true), 'Live link and 2 finished files');
+      expect(finishedText(1, hasLiveLink: false), '1 finished file');
+      expect(finishedText(0, hasLiveLink: false), 'No finished work yet');
     });
 
     test('content types come from the extension, and unknown files are plain binary', () {
@@ -412,6 +426,23 @@ void main() {
   });
 
   group('waiting', () {
+    skillTest('while it is checked, the other first steps still to do are offered (payout, profile)', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          authProvider.overrideWith(() => _Auth()),
+          submissionProvider('s1').overrideWith((ref) async => _d(_detail(status: 'review'))),
+          skillHistoryProvider.overrideWith((ref, key) async => const []),
+          skillHubProvider.overrideWith((ref) async => _hub([_hubEntry('short-form-video', 'Short-form video editing', 'inReview', id: 's1')])),
+          talentProfileProvider.overrideWith(_NoPayout.new),
+        ],
+        child: MaterialApp(theme: AppTheme.theme, home: const SubmissionScreen(submissionId: 's1')),
+      ));
+      await tester.settle();
+      await tester.scrollUntilVisible(find.text('While you wait'.toUpperCase()), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Add a payout account'), findsOneWidget);
+      expect(find.text('Finish your profile'), findsNothing, reason: 'the profile is complete');
+    });
+
     skillTest('at the authenticity check: says a person is checking it is theirs, when to expect a reply, and that nothing is needed', (tester) async {
       await tester.pumpWidget(_app(
         const SubmissionScreen(submissionId: 's1'),
@@ -422,7 +453,7 @@ void main() {
       await tester.settle();
       expect(find.text('A person is checking it is yours'), findsOneWidget);
       expect(find.textContaining('within $replyDays days'), findsOneWidget);
-      expect(find.textContaining('nothing you need to do'), findsOneWidget);
+      expect(find.textContaining('nothing you need to do'), findsNothing, reason: 'there may be: the While you wait card says what');
       expect(find.text('Scored by two reviewers'), findsOneWidget);
       expect(find.text('Reel'), findsOneWidget);
     });
@@ -436,12 +467,47 @@ void main() {
   });
 
   group('results', () {
-    skillTest('verified: confirms it, what it unlocks, and closes', (tester) async {
+    skillTest('verified: confirms it, what it unlocks, and leads on to its jobs instead of a dead-end Done', (tester) async {
       await tester.pumpWidget(_app(const SubmissionScreen(submissionId: 's1'), submissions: {'s1': _d(_detail(status: 'verified', result: {'outcome': 'verified'}))}));
       await tester.settle();
       expect(find.text('You are verified in Short-form video editing'), findsOneWidget);
       expect(find.textContaining('apply to Short-form video editing jobs'), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
+      expect(find.text('Find Short-form video editing jobs'), findsOneWidget);
+      expect(find.text('How the reviewers scored it'), findsNothing, reason: 'an old result with no reasons shows none, rather than an empty section');
+    });
+
+    skillTest('verified: shows the reasons too, how it was scored and the reviewers\' words, never who they were', (tester) async {
+      await tester.pumpWidget(_app(const SubmissionScreen(submissionId: 's1'), submissions: {
+        's1': _d(_detail(status: 'verified', result: {
+          'outcome': 'verified', 'kind': 'review',
+          'lines': [{'key': 'sound', 'label': 'Sound', 'looksLike': 'Dialogue is clear.', 'score': 4}, {'key': 'text', 'label': 'Captions and titles', 'looksLike': 'Readable.', 'score': 3}],
+          'comments': ['Clean cuts and clear sound.'],
+        })),
+      }));
+      await tester.settle();
+      expect(find.text('How the reviewers scored it'), findsOneWidget);
+      expect(find.text('Strong'), findsOneWidget);
+      expect(find.text('Meets the standard'), findsOneWidget);
+      expect(find.text('What fell short'), findsNothing);
+      await tester.scrollUntilVisible(find.textContaining('never see who the reviewers were'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('In the reviewers\' words'), findsOneWidget);
+      expect(find.textContaining('Clean cuts'), findsOneWidget);
+    });
+
+    skillTest('verified without a payout account: the next step says so', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          authProvider.overrideWith(() => _Auth()),
+          submissionProvider('s1').overrideWith((ref) async => _d(_detail(status: 'verified', result: {'outcome': 'verified'}))),
+          skillHistoryProvider.overrideWith((ref, key) async => const []),
+          talentProfileProvider.overrideWith(_NoPayout.new),
+        ],
+        child: MaterialApp(theme: AppTheme.theme, home: const SubmissionScreen(submissionId: 's1')),
+      ));
+      await tester.settle();
+      expect(find.text('One more step before you apply'), findsOneWidget);
+      expect(find.text('Add a payout account'), findsOneWidget);
     });
 
     skillTest('not yet: lists the lines that fell short with what good looks like, the reviewers\' words, and how to go again', (tester) async {

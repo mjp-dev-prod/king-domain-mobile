@@ -14,6 +14,7 @@ import 'package:king_domain/presentation/providers/jobs_provider.dart';
 import 'package:king_domain/presentation/providers/talent_profile_provider.dart';
 import 'package:king_domain/presentation/providers/sent_work_provider.dart';
 import 'package:king_domain/presentation/screens/shell/app_shell.dart';
+import 'package:king_domain/presentation/screens/shell/shell_tab.dart';
 import 'package:king_domain/presentation/screens/skills/sent_work_screen.dart';
 
 final _now = DateTime.now();
@@ -124,6 +125,20 @@ void main() {
     await tester.tap(find.text('Browse jobs'));
     await tester.pumpAndSettle();
     expect(find.text('Jobs for you'), findsOneWidget);
+  });
+
+  testWidgets('a pushed screen can ask for a tab (a verified result\'s Find jobs): the shell shows it and the screen closes', (tester) async {
+    await _shell(tester, [_job('a')]);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byType(AppShell));
+    final container = ProviderScope.containerOf(ctx);
+    Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => Consumer(builder: (context, ref, _) => Scaffold(body: TextButton(onPressed: () => openShellTab(context, ref, ShellTab.jobs), child: const Text('Find jobs'))))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Find jobs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jobs for you'), findsOneWidget);
+    expect(container.read(shellTabRequestProvider), ShellTab.jobs);
   });
 
   testWidgets('Work tab: lists awarded jobs with the next step, and the tab counts what needs you', (tester) async {

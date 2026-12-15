@@ -21,6 +21,7 @@ import '../skills/skills_hub_screen.dart';
 import 'client_jobs_tab.dart';
 import 'profile_tabs.dart';
 import 'push_navigation.dart';
+import 'shell_tab.dart';
 import 'work_tab.dart';
 
 /// Post-sign-in shell with the floating tab bar (prototypes/palette-explorer.html).
@@ -113,10 +114,20 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     if (screen != null) unawaited(Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)));
   }
 
+  /// Where each tab sits for this role. A tab the role does not have is null.
+  static int? _indexOf(ShellTab tab, {required bool client}) => client
+      ? switch (tab) { ShellTab.myJobs => 0, ShellTab.talents => 1, ShellTab.post => 2, ShellTab.messages => 3, ShellTab.profile => 4, _ => null }
+      : switch (tab) { ShellTab.jobs => 0, ShellTab.work => 1, ShellTab.messages => 2, ShellTab.profile => 3, _ => null };
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final isClient = user?.role == 'client';
+    // A pushed screen asked for a tab (openShellTab): show it.
+    ref.listen<ShellTab?>(shellTabRequestProvider, (_, tab) {
+      final i = tab == null ? null : _indexOf(tab, client: isClient);
+      if (i != null) _go(i);
+    });
     final jobs = ref.watch(jobsProvider).valueOrNull ?? const [];
     final unread = ref.watch(unreadMessagesProvider);
 

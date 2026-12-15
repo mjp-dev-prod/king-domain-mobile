@@ -6,7 +6,10 @@ import '../../../core/constants/app_text_styles.dart';
 import '../../../core/formatting/deadline.dart';
 import '../../../data/api_client.dart';
 import '../../../data/models/skill_submission.dart';
+import '../../../data/models/discovery.dart' show FeedFilters;
+import '../../providers/discovery_provider.dart' show feedFiltersProvider;
 import '../../providers/skill_submissions_provider.dart';
+import '../../providers/talent_profile_provider.dart';
 import '../../widgets/contract/contract_parts.dart';
 import '../../widgets/kit/kd_auth.dart';
 import '../../widgets/kit/kd_button.dart';
@@ -18,6 +21,9 @@ import '../../widgets/kit/kd_toast.dart';
 import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/pressable.dart';
 import '../../widgets/kit/status_pill.dart';
+import '../payments/payout_account_screen.dart';
+import '../shell/first_steps.dart';
+import '../shell/shell_tab.dart';
 import 'file_section.dart';
 import 'piece_editor_screen.dart';
 import 'sent_work_screen.dart';
@@ -313,6 +319,14 @@ class _Rubric extends StatelessWidget {
   }
 }
 
+/// The finished work on a piece, in words. A live link counts as finished work, so "0 finished" never shows next to a
+/// piece that has one.
+String finishedText(int files, {required bool hasLiveLink}) {
+  final f = '$files finished file${files == 1 ? '' : 's'}';
+  if (hasLiveLink) return files > 0 ? 'Live link and $f' : 'Finished: live link';
+  return files > 0 ? f : 'No finished work yet';
+}
+
 class _PieceCard extends StatelessWidget {
   final SubmissionDetail detail;
   final SubmissionPiece piece;
@@ -322,7 +336,7 @@ class _PieceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     int n(FileRole r) => piece.filesOf(r).where((f) => f.ready).length;
     final madeFiles = n(FileRole.working) + n(FileRole.draft);
-    final summary = '${n(FileRole.output)} finished · ${madeFiles + (piece.processLink.trim().isEmpty ? 0 : 1)} showing how it was made';
+    final summary = '${finishedText(n(FileRole.output), hasLiveLink: piece.liveLink.trim().isNotEmpty)} · ${madeFiles + (piece.processLink.trim().isEmpty ? 0 : 1)} showing how it was made';
     return Pressable(
       onTap: () => _push(context, PieceEditorScreen(submissionId: detail.id, pieceId: piece.id)),
       semanticLabel: 'Edit ${piece.displayTitle}',
@@ -345,12 +359,14 @@ class _PieceCard extends StatelessWidget {
 
 // ── Waiting on people ────────────────────────────────────
 
-class _Waiting extends StatelessWidget {
+class _Waiting extends ConsumerWidget {
   final SubmissionDetail detail;
   const _Waiting({required this.detail});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // What the talent can do meanwhile: the other first steps (payout account, profile) still to do.
+    final meanwhile = [for (final s in ref.watch(talentSetupProvider).valueOrNull ?? const <SetupStep>[]) if (s.key != 'skill' && s.state == SetupState.todo) s];
     final inReview = detail.status == SubmissionStatus.review;
     final sent = detail.submittedAt;
     return ListView(
@@ -370,9 +386,13 @@ class _Waiting extends StatelessWidget {
             body: inReview
                 ? 'Two reviewers rate it on the list you saw. They do not know who you are, and they do not see each other\'s answers. If they disagree, a third reviewer decides.'
                 : 'A person watches your walkthrough and looks at how you made it, to be sure it is your work. Then it goes to two reviewers.',
-            footnote: 'You will usually hear back within $replyDays days, by notification and email. There is nothing you need to do.',
+            footnote: 'You will usually hear back within $replyDays days, by notification and email.',
           ),
         ),
+        if (meanwhile.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          RiseIn(delay: const Duration(milliseconds: 60), child: StepsCard(eyebrow: 'While you wait', title: 'Get ready to apply', steps: meanwhile)),
+        ],
         const SizedBox(height: 16),
         KdCard(
           child: KdStepper(
@@ -431,6 +451,52 @@ String scoreText(int score) => switch (score) {
   _ => 'Strong',
 };
 
+/// The reasons behind a result: each line the reviewers scored, then their own words, and the anonymity line. A "Not
+/// yet" lists what fell short with what good looks like; a "Verified" shows how it was scored (the lowest score a
+/// passing reviewer gave, per line). Never who the reviewers were. Nothing when the result has no reasons (an old one).
+List<Widget> _reasons(SubmissionResult? r, {required bool verified}) {
+  final lines = r?.lines ?? const <ResultLine>[];
+  final comments = r?.comments ?? const <String>[];
+  final out = <Widget>[];
+  if (lines.isNotEmpty) {
+    out
+      ..add(const SizedBox(height: 16))
+      ..add(Text(verified ? 'How the reviewers scored it' : 'What fell short', style: AppTextStyles.title))
+      ..add(const SizedBox(height: 8));
+    for (final l in lines) {
+      final meets = l.score >= 3;
+      out
+        ..add(KdCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Text(l.label, style: AppTextStyles.title)),
+              const SizedBox(width: 8),
+              Flexible(child: Text(scoreText(l.score), textAlign: TextAlign.end, style: AppTextStyles.bodySmall.copyWith(color: meets ? AppColors.ok : AppColors.warn, fontWeight: FontWeight.w700))),
+            ]),
+            const SizedBox(height: 4),
+            Text('What good looks like: ${l.looksLike}', style: AppTextStyles.bodySmall),
+          ]),
+        ))
+        ..add(const SizedBox(height: 8));
+    }
+  }
+  if (comments.isNotEmpty) {
+    out
+      ..add(const SizedBox(height: 8))
+      ..add(Text('In the reviewers\' words', style: AppTextStyles.title))
+      ..add(const SizedBox(height: 8));
+    for (final c in comments) {
+      out
+        ..add(KdCard(child: Text('“$c”', style: AppTextStyles.bodyMedium)))
+        ..add(const SizedBox(height: 8));
+    }
+  }
+  if (lines.isNotEmpty || comments.isNotEmpty) {
+    out.add(Text('You never see who the reviewers were, and they never saw who you were.', style: AppTextStyles.hint));
+  }
+  return out;
+}
+
 class _ResultView extends ConsumerWidget {
   final SubmissionDetail detail;
   const _ResultView({required this.detail});
@@ -455,13 +521,39 @@ class _ResultView extends ConsumerWidget {
 
     if (detail.status == SubmissionStatus.verified) {
       pill = const StatusPill('Verified', tone: KdTone.ok, icon: Icons.check_rounded);
+      final profile = ref.watch(talentProfileProvider).valueOrNull;
+      final noPayout = profile != null && profile.payoutAccount == null;
       children.add(NoticeCard(
         tone: KdTone.ok,
         icon: Icons.verified_rounded,
         title: 'You are verified in ${detail.skillLabel}',
         body: 'Two reviewers looked at your work and agreed it is good. You can now apply to ${detail.skillLabel} jobs, and clients can see that you are verified.',
-        actions: [KdButton(label: 'Done', height: AppDimensions.buttonHeightSm, onPressed: () => Navigator.of(context).pop())],
+        actions: [
+          // The next step, not a dead-end "Done": the jobs this unlocks, already filtered to the skill.
+          KdButton(
+            label: 'Find ${detail.skillLabel} jobs',
+            icon: Icons.search_rounded,
+            height: AppDimensions.buttonHeightSm,
+            onPressed: () {
+              ref.read(feedFiltersProvider.notifier).state = FeedFilters(skills: {detail.skillKey});
+              openShellTab(context, ref, ShellTab.jobs);
+            },
+          ),
+        ],
       ));
+      if (noPayout) {
+        children
+          ..add(const SizedBox(height: 12))
+          ..add(NoticeCard(
+            tone: KdTone.brand,
+            icon: Icons.account_balance_outlined,
+            title: 'One more step before you apply',
+            body: 'Add a payout account. It is where you are paid when a client approves your work, and it takes a minute.',
+            actions: [KdButton(label: 'Add a payout account', variant: KdButtonVariant.soft, height: AppDimensions.buttonHeightSm, onPressed: () => _push(context, const PayoutAccountScreen()))],
+          ));
+      }
+      // A verified result shows its reasons too (Victor, 2026-12-15): the scores and the reviewers' words.
+      children.addAll(_reasons(r, verified: true));
     } else if (detail.status == SubmissionStatus.removed) {
       pill = const StatusPill('Not allowed', tone: KdTone.bad);
       children.add(NoticeCard(
@@ -495,38 +587,7 @@ class _ResultView extends ConsumerWidget {
         footnote: 'Change the work before you send it again. Sending the same files again locks you out of this skill for 2 months, then 3.',
         actions: [KdButton(label: 'Fix it and send again', height: AppDimensions.buttonHeightSm, busyLabel: 'Opening', onPressed: () => _again(context, ref))],
       ));
-      if ((r?.lines ?? const []).isNotEmpty) {
-        children
-          ..add(const SizedBox(height: 16))
-          ..add(Text('What fell short', style: AppTextStyles.title))
-          ..add(const SizedBox(height: 8));
-        for (final l in r!.lines) {
-          children
-            ..add(KdCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(l.label, style: AppTextStyles.title)),
-                  Text(scoreText(l.score), style: AppTextStyles.bodySmall.copyWith(color: AppColors.warn, fontWeight: FontWeight.w700)),
-                ]),
-                const SizedBox(height: 4),
-                Text('What good looks like: ${l.looksLike}', style: AppTextStyles.bodySmall),
-              ]),
-            ))
-            ..add(const SizedBox(height: 8));
-        }
-      }
-      if ((r?.comments ?? const []).isNotEmpty) {
-        children
-          ..add(const SizedBox(height: 8))
-          ..add(Text('In the reviewers\' words', style: AppTextStyles.title))
-          ..add(const SizedBox(height: 8));
-        for (final c in r!.comments) {
-          children
-            ..add(KdCard(child: Text('“$c”', style: AppTextStyles.bodyMedium)))
-            ..add(const SizedBox(height: 8));
-        }
-        children.add(Text('You never see who the reviewers were, and they never saw who you were.', style: AppTextStyles.hint));
-      }
+      children.addAll(_reasons(r, verified: false));
     }
 
     return ListView(
