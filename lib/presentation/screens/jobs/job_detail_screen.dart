@@ -83,7 +83,9 @@ class JobDetailScreen extends ConsumerWidget {
 
     final cards = <Widget>[
       _Hero(job: job),
-      ?_invitationBanner(detail?.invitation),
+      // Once they have applied, the application state (the header pill and the note under the button) replaces the
+      // invitation: it has done its job.
+      if (!applied) ?_invitationBanner(detail?.invitation),
       ?_gate(context, job, verified: verified, hasPayout: hasPayout, applied: applied, invited: detail?.invitation != null),
       if (job.isStructured) _BriefCard(job: job),
       KdCard(
@@ -319,13 +321,21 @@ class _Hero extends StatelessWidget {
               const SizedBox(width: 8),
               tile('Applied', job.isStructured ? '${job.applicationCount} of ${job.applicantCap}' : '${job.applicationCount}'),
               const SizedBox(width: 8),
-              tile('Changes', 'Up to ${Job.maxChangeRounds}'),
+              tile('Changes', _changesText(job)),
             ],
           ),
         ],
       ),
     );
   }
+}
+
+/// The rounds of changes this job includes, from its own brief, so the header never contradicts the brief below it.
+/// Only a job without that line (one from before briefs) falls back to the payment rules' cap.
+String _changesText(Job job) {
+  final rounds = int.tryParse('${job.brief['revisionsIncluded'] ?? ''}');
+  if (rounds == null) return 'Up to ${Job.maxChangeRounds}';
+  return rounds == 0 ? 'None' : '$rounds round${rounds == 1 ? '' : 's'}';
 }
 
 /// The structured brief, in the order the form asked for it. This is what the work is judged against.
@@ -335,7 +345,7 @@ class _BriefCard extends StatelessWidget {
 
   // In the order the forms ask. Keys from briefs written before 2026-11-07 are kept so older jobs still read.
   static const _labels = {
-    'deliverables': 'Wanted',
+    'deliverables': 'What was wanted', // briefs before 2026-12-15 only: the description says it now
     'designKind': 'Kind of design',
     'writingKind': 'Kind of writing',
     'siteKind': 'What is needed',
