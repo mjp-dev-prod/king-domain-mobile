@@ -67,9 +67,14 @@ class ConversationState {
 
 /// One open conversation: loads it, polls for new messages while the screen is open, and keeps what was typed
 /// offline until it is sent (with the same id, so a retry never sends it twice).
+/// Every this many polls, the last [editRecheckSpan] messages are asked for again to pick up edits.
+const editRecheckEvery = 3;
+const editRecheckSpan = 30;
+
 class ConversationNotifier extends FamilyAsyncNotifier<ConversationState, String> {
   Timer? _timer;
   bool _polling = false;
+  int _pollCount = 0;
 
   @override
   Future<ConversationState> build(String arg) async {
@@ -91,12 +96,26 @@ class ConversationNotifier extends FamilyAsyncNotifier<ConversationState, String
     if (current == null || _polling) return;
     _polling = true;
     try {
-      final last = current.view.messages.where((m) => m.local == null).lastOrNull;
-      final data = await ApiClient.instance.get('/conversations/$arg${last == null ? '' : '?after=${last.id}'}') as Map<String, dynamic>;
+      final serverMessages = current.view.messages.where((m) => m.local == null).toList();
+      // Every few polls, ask again from a little further back, so an edit the other person made to a recent message
+      // shows: the API can say what is new after a message, but not what was edited since. The messages that come back
+      // replace the ones held here by id (the server sends only the current text, never earlier versions).
+      _pollCount++;
+      final recheck = _pollCount % editRecheckEvery == 0;
+      final anchor = recheck
+          ? (serverMessages.length > editRecheckSpan ? serverMessages[serverMessages.length - editRecheckSpan - 1] : null)
+          : serverMessages.lastOrNull;
+      final data = await ApiClient.instance.get('/conversations/$arg${anchor == null ? '' : '?after=${anchor.id}'}') as Map<String, dynamic>;
       final fresh = ConversationView.fromJson(data);
+      final byId = {for (final m in fresh.messages) m.id: m};
       // Held messages come back with every poll after their id: keep one copy of each.
       final seen = {for (final m in current.view.messages) m.id};
-      final merged = [...current.view.messages, for (final m in fresh.messages) if (!seen.contains(m.id)) m];
+      final changed = current.view.messages.where((m) => byId[m.id] != null && (byId[m.id]!.body != m.body || byId[m.id]!.edited != m.edited)).length;
+      final merged = [
+        for (final m in current.view.messages) byId[m.id] ?? m,
+        for (final m in fresh.messages) if (!seen.contains(m.id)) m,
+      ];
+      if (recheck) kdLog('messages', 'edit recheck from ${anchor?.id ?? 'start'}: ${fresh.messages.length} back, $changed changed');
       state = AsyncData(ConversationState(view: _with(fresh, merged), pending: current.pending));
       ref.invalidate(conversationsProvider);
     } on ApiException catch (e) {
