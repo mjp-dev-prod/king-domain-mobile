@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -106,7 +107,7 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
     final ok = _text.text.trim().length >= 10;
     return KdSheetBody(
       title: 'Ask the client',
-      lead: 'Keep it about the job. No phone numbers, links or payment outside King Domain. The client\'s answer is shown to everyone who applies.',
+      lead: 'Keep it about the job. Links are fine; no phone numbers, emails, chat-app links or payment outside ${AppBrand.name}. The client\'s answer is shown to everyone who applies.',
       children: [
         const SizedBox(height: 12),
         TextField(controller: _text, maxLines: 3, maxLength: 300, autofocus: true, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: 'e.g. Is the logo for print as well as screen?')),

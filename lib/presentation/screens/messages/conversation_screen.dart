@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/constants/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -284,7 +285,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   width: double.infinity,
                   color: AppColors.surface1,
                   padding: const EdgeInsets.symmetric(horizontal: AppDimensions.gutter, vertical: 8),
-                  child: Text('Until a job is awarded, keep everything in King Domain: no phone numbers, links or payment talk. It protects you both.', style: AppTextStyles.hint),
+                  child: Text('Until a job is awarded, keep everything in ${AppBrand.name}: no phone numbers, emails, chat-app links or payment talk. Ordinary links to work are fine. It protects you both.', style: AppTextStyles.hint),
                 ),
               Expanded(
                 child: items.isEmpty

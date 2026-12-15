@@ -1,4 +1,5 @@
 import '../../widgets/kit/info_tip.dart';
+import '../../../core/constants/app_brand.dart';
 import '../../../core/constants/glossary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -225,7 +226,7 @@ class _EditorSheetState extends ConsumerState<_EditorSheet> {
   Widget build(BuildContext context) {
     return KdSheetBody(
       title: '${_tierName(widget.tier)} package',
-      lead: 'What a client gets, in the same questions every package in this skill answers, so they can compare. No contact details or links: everything stays inside King Domain.',
+      lead: 'What a client gets, in the same questions every package in this skill answers, so they can compare. Links to your work are fine; no contact details or chat-app links: everything stays inside ${AppBrand.name}.',
       children: [
         const SizedBox(height: 12),
         KdTextField(controller: _title, label: 'Title', textInputAction: TextInputAction.next),

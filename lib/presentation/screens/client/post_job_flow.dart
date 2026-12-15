@@ -493,7 +493,7 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
         tone: KdTone.plain,
         icon: Icons.shield_outlined,
         title: 'Keep it inside King Domain',
-        body: 'No phone numbers, emails, links or payment outside the app, in the job or in messages. A talent never pays anyone, and neither do you outside the app.',
+        body: 'No phone numbers, emails, chat-app links or payment outside the app, in the job or in messages. Ordinary links, such as a full job description, are fine. A talent never pays anyone, and neither do you outside the app.',
       ),
       const SizedBox(height: 16),
       KdButton(label: widget.editing != null ? 'Send it again' : 'Post the job', busyLabel: 'Posting', onPressed: () => _submit(spec)),
