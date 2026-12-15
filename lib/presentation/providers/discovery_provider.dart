@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/debug_log.dart';
 import '../../data/api_client.dart';
 import '../../data/models/discovery.dart';
 import '../../data/models/job.dart';
@@ -136,6 +137,16 @@ class TalentsNotifier extends AsyncNotifier<TalentsState> {
 }
 
 final talentsProvider = AsyncNotifierProvider<TalentsNotifier, TalentsState>(TalentsNotifier.new);
+
+/// Whether anyone is verified in a skill yet. The API has no count, so this reads the browse list with limit=1 (as the
+/// web app does): an empty answer means nobody could apply to a job in this skill today. Only "none yet" is ever said.
+final skillHasTalentsProvider = FutureProvider.family<bool, String>((ref, skillKey) async {
+  ref.watch(authProvider.select((s) => s.user?.id));
+  final data = await ApiClient.instance.get('/talents?skill=${Uri.encodeQueryComponent(skillKey)}&limit=1') as Map<String, dynamic>;
+  final any = (data['talents'] as List).isNotEmpty;
+  kdLog('post', 'skill=$skillKey verified talents: ${any ? 'at least one' : 'none'}');
+  return any;
+});
 
 final talentProfileViewProvider = FutureProvider.family<TalentProfileView, String>((ref, id) async {
   final data = await ApiClient.instance.get('/talents/$id') as Map<String, dynamic>;

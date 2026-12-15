@@ -23,7 +23,6 @@ import '../../widgets/kit/kd_button.dart';
 import '../../widgets/kit/kd_card.dart';
 import '../../widgets/kit/kd_chip.dart';
 import '../../widgets/kit/kd_layout.dart';
-import '../../widgets/kit/kd_toast.dart';
 import '../../widgets/kit/motion.dart';
 import '../../widgets/kit/pressable.dart';
 import '../../widgets/kit/status_pill.dart';
@@ -47,9 +46,12 @@ class _MilestoneRow {
 class PostJobFlow extends ConsumerStatefulWidget {
   final VoidCallback? onPosted;
 
+  /// Opens the Talents tab from the confirmation, to find people to invite. Null where there is no tab (an edit).
+  final VoidCallback? onBrowseTalents;
+
   /// A post the team sent back, to change and send again.
   final Job? editing;
-  const PostJobFlow({super.key, this.onPosted, this.editing});
+  const PostJobFlow({super.key, this.onPosted, this.onBrowseTalents, this.editing});
 
   @override
   ConsumerState<PostJobFlow> createState() => _PostJobFlowState();
@@ -73,6 +75,9 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
   String? _doneNote;
   bool _done = false;
   bool _held = false;
+
+  /// Only one kind of job can be paid for today, so it was chosen for the client and the type step is not shown.
+  bool _typeChosenForYou = false;
 
   @override
   void initState() {
@@ -134,8 +139,11 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
     _error = null;
   });
 
+  /// The first step the client sees: the skill when the type was chosen for them, the brief when editing.
+  _Step get _firstStep => widget.editing != null ? _Step.brief : _typeChosenForYou ? _Step.skill : _Step.type;
+
   void _back() {
-    if (_step == _Step.type || (widget.editing != null && _step == _Step.brief)) {
+    if (_step == _firstStep || _step == _Step.type) {
       Navigator.of(context).maybePop();
     } else {
       _go(_Step.values[_step.index - 1]);
@@ -240,9 +248,29 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
     }
   }
 
+  /// Only the kinds of job that can be paid for today are offered (Victor, 2026-12-15: no "Not available yet" options).
+  /// The switch is the server's (JOB_TYPES_ENABLED, read through GET /jobs/availability): turn a type on there and it
+  /// appears here with no app change.
+  static List<JobType> shownJobTypes(Availability a) => [for (final t in JobType.values) if (a.jobTypes[t.name] == true) t];
+
+  /// When only one kind of job exists it is chosen, and the client starts at the skill.
+  void _chooseOnlyType(Availability a) {
+    if (widget.editing != null || _type != null || _step != _Step.type) return;
+    final shown = shownJobTypes(a);
+    if (shown.length != 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _type != null) return;
+      setState(() {
+        _type = shown.single;
+        _typeChosenForYou = true;
+        _step = _Step.skill;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_done) return _Done(held: _held, note: _doneNote, editing: widget.editing != null, onDone: widget.onPosted ?? () => Navigator.of(context).maybePop());
+    if (_done) return _Done(held: _held, note: _doneNote, editing: widget.editing != null, onDone: widget.onPosted ?? () => Navigator.of(context).maybePop(), onBrowseTalents: widget.onBrowseTalents);
     final catalog = ref.watch(skillCatalogProvider);
     final specAsync = (_type != null && _skillKey != null) ? ref.watch(briefSpecProvider('$_skillKey|${_type!.name}')) : null;
 
@@ -263,8 +291,8 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
           ContractHeader(
             title: widget.editing != null ? 'Change your job' : 'Post a job',
             sub: headline,
-            pill: StatusPill('Step ${_step.index + 1} of ${_Step.values.length}', tone: KdTone.brand),
-            action: _step == _Step.type && widget.editing == null ? null : IconButton(tooltip: 'Back one step', icon: const Icon(Icons.arrow_back_rounded), onPressed: _back),
+            pill: StatusPill('Step ${_step.index + 1 - (_typeChosenForYou ? 1 : 0)} of ${_Step.values.length - (_typeChosenForYou ? 1 : 0)}', tone: KdTone.brand),
+            action: _step == _firstStep && widget.editing == null ? null : IconButton(tooltip: 'Back one step', icon: const Icon(Icons.arrow_back_rounded), onPressed: _back),
           ),
           const SizedBox(height: 16),
           if (widget.editing?.rejection != null) ...[
@@ -291,39 +319,37 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
   Widget _body0(AsyncValue<SkillCatalog> catalog, AsyncValue<BriefSpec>? spec) {
     switch (_step) {
       case _Step.type:
-        final available = ref.watch(availabilityProvider).valueOrNull ?? const Availability();
-        return Column(children: [
-          for (final t in JobType.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Pressable(
-                onTap: () {
-                  if (!available.type(t.name)) {
-                    KdToast.show(context, 'Not available yet. Post it as one delivery for now.', kind: ToastKind.info);
-                    return;
-                  }
-                  setState(() => _type = t);
-                  _go(_Step.skill);
-                },
-                semanticLabel: available.type(t.name) ? '${t.label}. ${t.hint}' : '${t.label}. Not available yet.',
-                child: KdCard(
-                  tone: _type == t ? KdTone.brand : KdTone.plain,
-                  child: Opacity(
-                    opacity: available.type(t.name) ? 1 : 0.55,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(child: Text(t.label, style: AppTextStyles.title)),
-                        if (!available.type(t.name)) const StatusPill('Not available yet', tone: KdTone.plain),
+        final availability = ref.watch(availabilityProvider);
+        return availability.when(
+          loading: () => const Column(children: [SkeletonCard(), SizedBox(height: 10), SkeletonCard()]),
+          error: (_, _) => ErrorState(message: "Couldn't load the kinds of job you can post. Check your connection and try again.", onRetry: () async => ref.invalidate(availabilityProvider)),
+          data: (available) {
+            _chooseOnlyType(available);
+            final shown = shownJobTypes(available);
+            return Column(children: [
+              for (final t in shown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Pressable(
+                    onTap: () {
+                      setState(() => _type = t);
+                      _go(_Step.skill);
+                    },
+                    semanticLabel: '${t.label}. ${t.hint}',
+                    child: KdCard(
+                      tone: _type == t ? KdTone.brand : KdTone.plain,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t.label, style: AppTextStyles.title),
+                        const SizedBox(height: 4),
+                        Text(t.hint, style: AppTextStyles.bodySmall),
                       ]),
-                      const SizedBox(height: 4),
-                      Text(available.type(t.name) ? t.hint : 'We are still building how each milestone, month or week is held and released. Until then, post it as one delivery.', style: AppTextStyles.bodySmall),
-                    ]),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          Text('There are no contests: nobody works for free hoping to be picked.', style: AppTextStyles.hint),
-        ]);
+              Text('There are no contests: nobody works for free hoping to be picked.', style: AppTextStyles.hint),
+            ]);
+          },
+        );
       case _Step.skill:
         return catalog.when(
           loading: () => const Column(children: [SkeletonCard(), SizedBox(height: 10), SkeletonCard()]),
@@ -338,10 +364,27 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
                     _go(_Step.brief);
                   },
                   semanticLabel: s.label,
-                  child: KdCard(tone: _skillKey == s.key ? KdTone.brand : KdTone.plain, child: Row(children: [Expanded(child: Text(s.label, style: AppTextStyles.title)), const Icon(Icons.chevron_right_rounded, color: AppColors.text3)])),
+                  child: KdCard(
+                    tone: _skillKey == s.key ? KdTone.brand : KdTone.plain,
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.label, style: AppTextStyles.title),
+                          // Honest before the choice: a skill nobody is verified in yet can be posted, but nobody can apply.
+                          if (ref.watch(skillHasTalentsProvider(s.key)).valueOrNull == false)
+                            Padding(padding: const EdgeInsets.only(top: 2), child: Text('Nobody verified yet, so nobody could apply today', style: AppTextStyles.bodySmall.copyWith(color: AppColors.warn))),
+                        ]),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: AppColors.text3),
+                    ]),
+                  ),
                 ),
               ),
             Text('Only people verified in this skill can apply.', style: AppTextStyles.hint),
+            if (_typeChosenForYou) ...[
+              const SizedBox(height: 6),
+              Text('Paid as one delivery: you pay when you pick someone, and the money is released when you approve the work.', style: AppTextStyles.hint),
+            ],
           ]),
         );
       case _Step.brief:
@@ -350,9 +393,19 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
           loading: () => const Column(children: [SkeletonCard(), SizedBox(height: 10), SkeletonCard()]),
           error: (_, _) => ErrorState(message: "Couldn't load the brief form. Check your connection and try again.", onRetry: () async => ref.invalidate(briefSpecProvider('$_skillKey|${_type!.name}'))),
           data: (s) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            KdTextField(controller: _title, label: 'Job title', textInputAction: TextInputAction.next),
+            ?_nobodyVerified(catalog.valueOrNull),
+            Text('Every field is needed unless it says (optional).', style: AppTextStyles.hint),
+            const SizedBox(height: 10),
+            KdTextField(controller: _title, label: 'Job title', hintText: 'e.g. Logo and brand kit for a campus food startup', helperText: 'At least 5 characters.', textInputAction: TextInputAction.next),
             const SizedBox(height: 12),
-            KdTextField(controller: _description, label: 'What the job is, in your words', maxLines: 5),
+            // One field says what the job is (Victor, 2026-12-15): "What you want done" used to ask it again below.
+            KdTextField(
+              controller: _description,
+              label: 'What you want done, in your words',
+              hintText: 'e.g. A logo for our student food startup, opening in January. We have a name and a colour we like.',
+              helperText: 'At least 20 characters. What should exist when the job is done, who it is for and what you already have. The questions below pin down the details.',
+              maxLines: 5,
+            ),
             const SizedBox(height: 18),
             Text('The brief the work is judged against', style: AppTextStyles.title),
             const SizedBox(height: 4),
@@ -375,22 +428,17 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
         );
       case _Step.price:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Paid in', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            KdChoiceChip(label: 'Naira', selected: _currency == 'NGN', onTap: () => setState(() => _currency = 'NGN')),
-            KdChoiceChip(
-              label: (ref.watch(availabilityProvider).valueOrNull?.usd ?? true) ? 'Dollars' : 'Dollars (not yet)',
-              selected: _currency == 'USD',
-              onTap: () {
-                if (!(ref.read(availabilityProvider).valueOrNull?.usd ?? true)) {
-                  KdToast.show(context, 'Dollar jobs aren\'t available yet. Price it in naira for now.', kind: ToastKind.info);
-                  return;
-                }
-                setState(() => _currency = 'USD');
-              },
-            ),
-          ]),
+          // Dollars are offered only when the server switches them on (USD_JOBS_ENABLED); until then the price is in naira,
+          // said once, with no greyed-out choice. A job already in dollars (an edit) keeps showing both.
+          if ((ref.watch(availabilityProvider).valueOrNull?.usd ?? false) || _currency == 'USD') ...[
+            Text('Paid in', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              KdChoiceChip(label: 'Naira', selected: _currency == 'NGN', onTap: () => setState(() => _currency = 'NGN')),
+              KdChoiceChip(label: 'Dollars', selected: _currency == 'USD', onTap: () => setState(() => _currency = 'USD')),
+            ]),
+          ] else
+            Text('Paid in naira.', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600)),
           if (_currency == 'USD') ...[
             const SizedBox(height: 8),
             Text('Dollar jobs are paid by card. Talents are paid in naira at the day\'s rate, which they see before they apply.', style: AppTextStyles.hint),
@@ -467,11 +515,29 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
     }
   }
 
+  /// Said honestly when nobody is verified in the chosen skill yet: the job can be posted, but nobody can apply until
+  /// someone is. Only a definite "none" is said; a failed or pending check says nothing rather than guess.
+  Widget? _nobodyVerified(SkillCatalog? catalog) {
+    final key = _skillKey;
+    if (key == null || ref.watch(skillHasTalentsProvider(key)).valueOrNull != false) return null;
+    final label = catalog?.byKey(key)?.label ?? 'this skill';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: NoticeCard(
+        tone: KdTone.warn,
+        icon: Icons.person_off_outlined,
+        title: 'Nobody is verified in $label yet',
+        body: 'Only people verified in the skill can apply, so nobody could apply to this job today. You can still post it: it stays open, and verified talents see it as soon as there are some. Or go back and pick a skill that has verified talents.',
+      ),
+    );
+  }
+
   Widget _review(BriefSpec spec, SkillCatalog? catalog) {
     final price = _priceValue ?? 0;
     final fee = price * 0.1;
     final skill = catalog?.byKey(_skillKey ?? '')?.label ?? _skillKey ?? '';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ?_nobodyVerified(catalog),
       KdCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_title.text.trim(), style: AppTextStyles.title),
@@ -539,13 +605,15 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
   }
 }
 
-/// The end of the flow: where the job went, and what happens next. Never a dead end.
+/// The end of the flow: where the job went, what happens next, and what to do meanwhile. Never a dead end. No time is
+/// promised for the read: how long it takes is not decided.
 class _Done extends StatelessWidget {
   final bool held;
   final String? note;
   final bool editing;
   final VoidCallback onDone;
-  const _Done({required this.held, required this.note, required this.editing, required this.onDone});
+  final VoidCallback? onBrowseTalents;
+  const _Done({required this.held, required this.note, required this.editing, required this.onDone, this.onBrowseTalents});
 
   @override
   Widget build(BuildContext context) {
@@ -569,8 +637,24 @@ class _Done extends StatelessWidget {
                     body: 'Verified talents can see it now and apply. You can also invite people you find in Talents.',
                   ),
           ),
+          if (held && onBrowseTalents != null) ...[
+            const SizedBox(height: 12),
+            const RiseIn(
+              delay: Duration(milliseconds: 80),
+              child: NoticeCard(
+                tone: KdTone.plain,
+                icon: Icons.groups_outlined,
+                title: 'While it is being read',
+                body: 'Browse the talents verified in this skill and save the ones whose work you like. Once your job is live you can invite them, and invited talents hear about it straight away.',
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           KdButton(label: 'See my jobs', onPressed: onDone),
+          if (onBrowseTalents != null) ...[
+            const SizedBox(height: 8),
+            KdButton.secondary(label: held ? 'Browse talents' : 'Find talents to invite', icon: Icons.groups_outlined, onPressed: onBrowseTalents),
+          ],
         ],
       ),
     );

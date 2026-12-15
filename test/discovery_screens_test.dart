@@ -5,11 +5,14 @@ import 'package:king_domain/core/theme/app_theme.dart';
 import 'package:king_domain/core/formatting/currency.dart';
 import 'package:king_domain/data/api_client.dart';
 import 'package:king_domain/data/models/discovery.dart';
+import 'package:king_domain/data/models/contract_extras.dart';
 import 'package:king_domain/data/models/job.dart';
 import 'package:king_domain/data/models/skill_submission.dart';
 import 'package:king_domain/data/models/talent_profile.dart';
 import 'package:king_domain/presentation/providers/auth_provider.dart';
+import 'package:king_domain/presentation/providers/contract_extras_provider.dart';
 import 'package:king_domain/presentation/providers/discovery_provider.dart';
+import 'package:king_domain/presentation/widgets/brief/brief_form.dart';
 import 'package:king_domain/presentation/providers/jobs_provider.dart';
 import 'package:king_domain/presentation/providers/skill_submissions_provider.dart';
 import 'package:king_domain/presentation/providers/talent_profile_provider.dart';
@@ -660,7 +663,12 @@ void main() {
   });
 
   group('post a job', () {
-    List<Override> specs() => [briefSpecProvider.overrideWith((ref, key) async => _spec())];
+    /// Every kind of job switched on, and talents verified in every skill, unless a test says otherwise.
+    List<Override> specs({Availability availability = const Availability(jobTypes: {'oneDelivery': true, 'milestones': true, 'monthly': true, 'hourly': true}, usd: true), bool anyoneVerified = true}) => [
+      briefSpecProvider.overrideWith((ref, key) async => _spec()),
+      availabilityProvider.overrideWith((ref) async => availability),
+      skillHasTalentsProvider.overrideWith((ref, key) async => anyoneVerified),
+    ];
 
     Future<void> toBrief(WidgetTester t) async {
       await t.tap(find.text('One delivery'));
@@ -677,7 +685,7 @@ void main() {
       await toBrief(t);
       expect(find.text('Step 3 of 6'), findsOneWidget);
       await t.enterText(find.widgetWithText(TextFormField, 'Job title'), 'Logo for a bakery');
-      await t.enterText(find.widgetWithText(TextFormField, 'What the job is, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
+      await t.enterText(find.widgetWithText(TextFormField, 'What you want done, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
       await t.enterText(find.widgetWithText(TextFormField, 'What you want delivered'), 'One logo, three files');
       await t.enterText(find.widgetWithText(TextFormField, 'How many'), '1');
       await t.tapText('Posting on my own pages', waitAfter: false);
@@ -709,6 +717,77 @@ void main() {
       expect(find.text('A person is reading it first'), findsOneWidget, reason: 'a first post is held (D17), and the screen says so');
     });
 
+    dtest('only what can be paid for is offered: with one kind of job it is chosen, the step is skipped, and dollars are not shown', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs(availability: const Availability(jobTypes: {'oneDelivery': true, 'milestones': false, 'monthly': false, 'hourly': false}, usd: false))));
+      await t.settle();
+      expect(find.text('What kind of job is it?'), findsNothing);
+      expect(find.text('Which skill do you need?'), findsOneWidget);
+      expect(find.text('Step 1 of 5'), findsOneWidget);
+      expect(find.textContaining('Not available yet'), findsNothing);
+      expect(find.byTooltip('Back one step'), findsNothing, reason: 'the skill is the first step now');
+      await t.tap(find.text('Graphic design'));
+      await t.settle();
+      await t.enterText(find.widgetWithText(TextFormField, 'Job title'), 'Logo for a bakery');
+      await t.enterText(find.widgetWithText(TextFormField, 'What you want done, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
+      await t.enterText(find.widgetWithText(TextFormField, 'What you want delivered'), 'One logo');
+      await t.enterText(find.widgetWithText(TextFormField, 'How many'), '1');
+      await t.tapText('Posting on my own pages', waitAfter: false);
+      await t.tapText('Print-ready PDF', waitAfter: false);
+      await t.tapText('No', waitAfter: false);
+      await t.pressButton('Continue');
+      expect(find.text('Price and delivery'), findsOneWidget);
+      expect(find.text('Paid in naira.'), findsOneWidget);
+      expect(find.text('Dollars'), findsNothing);
+      expect(find.textContaining('(not yet)'), findsNothing);
+    });
+
+    dtest('with every kind switched on, all four are offered and none is greyed out', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs()));
+      await t.settle();
+      for (final label in ['One delivery', 'Milestones', 'Monthly', 'Hourly']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.textContaining('Not available yet'), findsNothing);
+    });
+
+    dtest('a skill nobody is verified in yet is said honestly, at the skill, on the brief and on the review', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs(anyoneVerified: false)));
+      await t.settle();
+      await t.tap(find.text('One delivery'));
+      await t.settle();
+      expect(find.text('Nobody verified yet, so nobody could apply today'), findsWidgets);
+      await t.tap(find.text('Graphic design'));
+      await t.settle();
+      expect(find.text('Nobody is verified in Graphic design yet'), findsOneWidget);
+    });
+
+    dtest('rounds of changes are a 0 / 1 / 2 choice, not a number to type', (t) async {
+      const rounds = BriefField(key: 'revisionsIncluded', label: 'Rounds of changes included', kind: BriefKind.int, required: true, min: 0, max: 2);
+      final answers = BriefAnswers();
+      addTearDown(answers.dispose);
+      await t.pumpWidget(MaterialApp(theme: AppTheme.theme, home: Scaffold(body: StatefulBuilder(builder: (context, setState) => BriefFieldInput(field: rounds, answers: answers, onChanged: () => setState(() {}))))));
+      expect(find.byType(TextFormField), findsNothing);
+      for (final label in ['None', '1', '2']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(answers.validate([rounds]), isNotNull, reason: 'nothing chosen yet');
+      await t.tap(find.text('1'));
+      await t.pump();
+      expect(answers.toJson([rounds]), {'revisionsIncluded': 1});
+      await t.tap(find.text('None'));
+      await t.pump();
+      expect(answers.toJson([rounds]), {'revisionsIncluded': 0});
+    });
+
+    dtest('the brief says what each field needs before Continue', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs()));
+      await t.settle();
+      await toBrief(t);
+      expect(find.text('Every field is needed unless it says (optional).'), findsOneWidget);
+      expect(find.text('At least 5 characters.'), findsOneWidget);
+      expect(find.textContaining('At least 20 characters.'), findsOneWidget);
+    });
+
     dtest('the brief step refuses a short title and a missing choice, in words, and keeps what was typed', (t) async {
       await t.pumpWidget(_app(const Scaffold(body: PostJobFlow()), role: 'client', extra: specs()));
       await t.settle();
@@ -725,7 +804,7 @@ void main() {
       await t.settle();
       await toBrief(t);
       await t.enterText(find.widgetWithText(TextFormField, 'Job title'), 'Logo for a bakery');
-      await t.enterText(find.widgetWithText(TextFormField, 'What the job is, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
+      await t.enterText(find.widgetWithText(TextFormField, 'What you want done, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
       await t.enterText(find.widgetWithText(TextFormField, 'What you want delivered'), 'One logo');
       await t.enterText(find.widgetWithText(TextFormField, 'How many'), '1');
       await t.tapText('Posting on my own pages', waitAfter: false);
@@ -762,7 +841,7 @@ void main() {
       await t.settle();
       await toBrief(t);
       await t.enterText(find.widgetWithText(TextFormField, 'Job title'), 'Logo for a bakery');
-      await t.enterText(find.widgetWithText(TextFormField, 'What the job is, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
+      await t.enterText(find.widgetWithText(TextFormField, 'What you want done, in your words'), 'A simple logo for a small bakery in Yaba, two colours.');
       await t.enterText(find.widgetWithText(TextFormField, 'What you want delivered'), 'One logo');
       await t.enterText(find.widgetWithText(TextFormField, 'How many'), '1');
       await t.tapText('Posting on my own pages', waitAfter: false);

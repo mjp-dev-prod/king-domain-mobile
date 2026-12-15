@@ -170,7 +170,33 @@ class BriefFieldInput extends StatelessWidget {
       case BriefKind.text:
         return KdTextField(controller: answers.controller(f.key), label: _label, hintText: f.hint, maxLines: (f.max ?? 0) > 200 ? 3 : 1);
       case BriefKind.int:
-        return KdTextField(controller: answers.controller(f.key), label: _label, hintText: f.hint, keyboardType: TextInputType.number);
+        final c = answers.controller(f.key);
+        // A small fixed range (rounds of changes: 0 to 2) is a choice, not a box to type into and get wrong.
+        if (f.min != null && f.max != null && f.max! - f.min! <= 4) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _heading(_label, sub: f.hint),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var n = f.min!; n <= f.max!; n++)
+                KdChoiceChip(
+                  label: n == 0 ? 'None' : '$n',
+                  selected: c.text.trim() == '$n',
+                  onTap: () {
+                    // Tapping the chosen one again clears an optional answer; a required one stays chosen.
+                    c.text = c.text.trim() == '$n' && !f.required ? '' : '$n';
+                    onChanged();
+                  },
+                ),
+            ]),
+          ]);
+        }
+        return KdTextField(
+          controller: c,
+          label: _label,
+          hintText: f.hint,
+          // The range, said before Continue rather than as an error after it.
+          helperText: f.max != null && f.max! < 100000 ? 'A whole number from ${f.min ?? 0} to ${f.max}.' : null,
+          keyboardType: TextInputType.number,
+        );
       case BriefKind.choice:
         final picked = answers.choice(f);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

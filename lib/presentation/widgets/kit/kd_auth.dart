@@ -74,6 +74,10 @@ class KdTextField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final String? hintText;
+
+  /// Said under the field before anything is typed: what it needs (a minimum length, a range), so a rule is never
+  /// first met as an error after Continue.
+  final String? helperText;
   final bool isPassword;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
@@ -88,6 +92,7 @@ class KdTextField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.hintText,
+    this.helperText,
     this.isPassword = false,
     this.keyboardType = TextInputType.text,
     this.validator,
@@ -121,6 +126,8 @@ class _KdTextFieldState extends State<KdTextField> {
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hintText,
+        helperText: widget.helperText,
+        helperMaxLines: 3,
         suffixIcon: widget.isPassword
             ? IconButton(
                 tooltip: _obscure ? 'Show password' : 'Hide password',
