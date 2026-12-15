@@ -52,7 +52,9 @@ void main() {
     status = 403;
     await expectLater(
       const HttpBlobUploader().put('$base/bucket/key', {'Content-Type': 'video/mp4'}, Stream.value([1, 2, 3]), 3),
-      throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('refused (403)'))),
+      throwsA(isA<ApiException>()
+          .having((e) => e.status, 'status kept for the log', 403)
+          .having((e) => e.message, 'message', allOf(contains('contact support'), isNot(contains('403'))))),
     );
   });
 

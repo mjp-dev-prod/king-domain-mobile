@@ -21,6 +21,8 @@ class _Actions extends SubmissionActions {
   _Actions(super.ref);
   final calls = <String>[];
   ApiException? failSubmit;
+  /// Fails this many uploads (as storage refusing them would), then lets them through.
+  int failUploads = 0;
 
   @override
   Future<void> submit(String id) async {
@@ -42,6 +44,10 @@ class _Actions extends SubmissionActions {
   @override
   Future<void> addFile(String id, {required FileRole role, String? pieceId, required PickedFile file, void Function(double fraction)? onProgress}) async {
     calls.add('addFile ${role.name} ${file.name}');
+    if (failUploads > 0) {
+      failUploads--;
+      throw ApiException(uploadRefusedMessage, 403);
+    }
     onProgress?.call(.5);
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
@@ -342,6 +348,27 @@ void main() {
       await tester.tap(find.text('Record now'));
       await tester.settle(300);
       expect(_acts(tester).calls, ['addFile walkthrough walk.mp4']);
+    });
+
+    skillTest('storage refusing a file says so without a status code, and Try again sends the same file without picking it again', (tester) async {
+      await tester.pumpWidget(_app(const SubmissionScreen(submissionId: 's1'), submissions: {'s1': withPiece()}));
+      await tester.settle();
+      await tester.scrollUntilVisible(find.text('Add the walkthrough'), 300, scrollable: find.byType(Scrollable).first);
+      _acts(tester).failUploads = 1;
+      _gateway.video = _file('walk.mp4');
+      await tester.tap(find.text('Add the walkthrough'));
+      await tester.settle();
+      await tester.tap(find.text('Record now'));
+      await tester.settle(300);
+      expect(find.textContaining('walk.mp4: We could not save the file on our side'), findsOneWidget);
+      expect(find.textContaining('contact support'), findsOneWidget);
+      expect(find.textContaining('403'), findsNothing);
+      _gateway.video = null; // nothing is picked again: the retry reuses the file
+      await tester.scrollUntilVisible(find.text('Try again'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Try again'));
+      await tester.settle(600);
+      expect(_acts(tester).calls, ['addFile walkthrough walk.mp4', 'addFile walkthrough walk.mp4']);
+      expect(find.textContaining('We could not save the file'), findsNothing);
     });
 
     skillTest('a kind of file that is not accepted is refused with the file name, before anything is sent', (tester) async {

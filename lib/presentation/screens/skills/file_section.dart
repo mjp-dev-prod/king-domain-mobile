@@ -61,6 +61,9 @@ class _FileSectionState extends ConsumerState<FileSection> {
   final Map<String, double> _sending = {};
   String? _problem;
 
+  /// Files that passed the checks but did not reach storage: offered again with one tap, nothing to pick again.
+  List<PickedFile> _failed = const [];
+
   String? _check(PickedFile f) {
     final limit = widget.detail.limits[widget.role];
     if (limit == null) return null;
@@ -73,6 +76,8 @@ class _FileSectionState extends ConsumerState<FileSection> {
   Future<void> _upload(List<PickedFile> picked) async {
     final actions = ref.read(submissionActionsProvider);
     final problems = <String>[];
+    final retryable = <PickedFile>[];
+    setState(() => _failed = const []);
     for (final f in picked) {
       final bad = _check(f);
       kdLog('files', '${widget.role.name}: picked ${f.name} ${f.size} bytes ${f.contentType} -> ${bad ?? 'ok'}');
@@ -93,11 +98,17 @@ class _FileSectionState extends ConsumerState<FileSection> {
         );
       } on ApiException catch (e) {
         problems.add('${f.name}: ${e.message}');
+        retryable.add(f);
       } finally {
         if (mounted) setState(() => _sending.remove(f.name));
       }
     }
-    if (mounted) setState(() => _problem = problems.isEmpty ? null : problems.join('\n'));
+    if (mounted) {
+      setState(() {
+        _problem = problems.isEmpty ? null : problems.join('\n');
+        _failed = retryable;
+      });
+    }
   }
 
   Future<void> _add() async {
@@ -194,6 +205,16 @@ class _FileSectionState extends ConsumerState<FileSection> {
           if (_problem != null) ...[
             const SizedBox(height: 10),
             Text(_problem!, style: AppTextStyles.bodySmall.copyWith(color: AppColors.bad)),
+            if (_failed.isNotEmpty && _sending.isEmpty) ...[
+              const SizedBox(height: 10),
+              KdButton.secondary(
+                label: _failed.length == 1 ? 'Try again' : 'Try the ${_failed.length} files again',
+                icon: Icons.refresh_rounded,
+                busyLabel: 'Sending',
+                height: AppDimensions.buttonHeightSm,
+                onPressed: () => _upload(_failed),
+              ),
+            ],
           ],
           if (canAdd) ...[
             const SizedBox(height: 12),

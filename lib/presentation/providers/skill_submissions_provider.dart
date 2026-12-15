@@ -145,7 +145,8 @@ class HttpBlobUploader implements BlobUploader {
       final response = await request.send().timeout(const Duration(minutes: 20));
       kdLog('upload', 'storage answered ${response.statusCode} after ${DateTime.now().difference(started).inSeconds} s');
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException('The upload was refused (${response.statusCode}). Try adding the file again.', response.statusCode);
+        // The status code is for the log (above), not for the person: it means nothing to them, and their connection is fine.
+        throw ApiException(uploadRefusedMessage, response.statusCode);
       }
     } on TimeoutException {
       kdLog('upload', 'timed out after ${DateTime.now().difference(started).inSeconds} s');
@@ -159,6 +160,9 @@ class HttpBlobUploader implements BlobUploader {
     }
   }
 }
+
+/// Storage refused a file: our side, not the person's connection. Said without the status code, with what to do if it repeats.
+const uploadRefusedMessage = 'We could not save the file on our side. Your connection is fine. Try again, and if it keeps happening, contact support.';
 
 final blobUploaderProvider = Provider<BlobUploader>((ref) => const HttpBlobUploader());
 
