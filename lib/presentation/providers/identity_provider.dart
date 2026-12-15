@@ -16,12 +16,20 @@ class AboutYou {
   final Region? region;
   final EducationLine? education;
   final String? clientKind;
-  const AboutYou({this.region, this.education, this.clientKind});
+
+  /// A confirmed student: education is Student and the school email was confirmed in the last 12 months.
+  final bool studentConfirmed;
+
+  /// The talent's own school email and its state; null for clients.
+  final SchoolEmailState? schoolEmail;
+  const AboutYou({this.region, this.education, this.clientKind, this.studentConfirmed = false, this.schoolEmail});
 
   factory AboutYou.fromUserJson(Map<String, dynamic> user) => AboutYou(
     region: user['region'] == null ? null : Region.fromJson(user['region'] as Map<String, dynamic>),
     education: user['education'] == null ? null : EducationLine.fromJson(user['education'] as Map<String, dynamic>),
     clientKind: user['clientKind'] as String?,
+    studentConfirmed: user['studentConfirmed'] as bool? ?? false,
+    schoolEmail: user['schoolEmail'] == null ? null : SchoolEmailState.fromJson(user['schoolEmail'] as Map<String, dynamic>),
   );
 
   bool isDoneFor(bool isClient) => region != null && (isClient ? clientKind != null : education != null);
@@ -55,6 +63,23 @@ class IdentityActions {
       if (detail != null && detail.isNotEmpty) 'educationDetail': detail,
       'clientKind': ?clientKind,
     });
+    _ref.invalidate(aboutYouProvider);
+  }
+
+  /// Sends a 6-digit code to a school email (POST /users/me/school-email). The server refuses an address that isn't a
+  /// school's, one that confirms another account, or a talent whose education isn't Student.
+  Future<void> sendSchoolEmailCode(String email) async {
+    await ApiClient.instance.post('/users/me/school-email', body: {'email': email.trim()});
+    _ref.invalidate(aboutYouProvider);
+  }
+
+  Future<void> confirmSchoolEmail(String code) async {
+    await ApiClient.instance.post('/users/me/school-email/confirm', body: {'code': code.trim()});
+    _ref.invalidate(aboutYouProvider);
+  }
+
+  Future<void> removeSchoolEmail() async {
+    await ApiClient.instance.delete('/users/me/school-email');
     _ref.invalidate(aboutYouProvider);
   }
 

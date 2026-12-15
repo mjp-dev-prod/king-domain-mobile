@@ -15,8 +15,8 @@ class AuthUser {
   /// The permanent public link to the profile photo, or null (initials are shown instead).
   final String? photoUrl;
 
-  /// A talent who signed up with a verified school email: clients see a plain Student tag (the server decides).
-  final bool student;
+  /// Education is Student and a school email was confirmed in the last 12 months (the server decides).
+  final bool studentConfirmed;
 
   const AuthUser({
     required this.id,
@@ -25,7 +25,7 @@ class AuthUser {
     required this.fullName,
     required this.emailVerified,
     this.photoUrl,
-    this.student = false,
+    this.studentConfirmed = false,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
@@ -36,7 +36,7 @@ class AuthUser {
       fullName: json['fullName'] as String,
       emailVerified: json['emailVerified'] as bool? ?? false,
       photoUrl: json['photoUrl'] as String?,
-      student: json['student'] as bool? ?? false,
+      studentConfirmed: json['studentConfirmed'] as bool? ?? false,
     );
   }
 }

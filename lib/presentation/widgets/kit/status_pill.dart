@@ -90,19 +90,3 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
     );
   }
 }
-
-/// A talent's name with the Student tag beside it when they signed up with a verified school email. The tag is plain
-/// (neutral): green means verified in a skill and gold means money, and this is neither.
-class NameWithStudentTag extends StatelessWidget {
-  final String name;
-  final bool student;
-  final TextStyle? style;
-  const NameWithStudentTag(this.name, {super.key, required this.student, this.style});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Text(name, style: style ?? AppTextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis);
-    if (!student) return text;
-    return Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: text), const SizedBox(width: 8), const StatusPill('Student')]);
-  }
-}

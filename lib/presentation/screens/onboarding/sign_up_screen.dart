@@ -138,7 +138,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   // Any email works; a student one is a help, not a rule.
                   label: 'Email',
                   hintText: talent ? 'you@example.com' : 'you@company.com',
-                  helperText: talent ? 'Any email works. Sign up with your school email (for example one ending in .edu.ng) and clients will see a Student tag on your profile.' : null,
+                  helperText: talent ? "Any email works. Students: sign up with your school email (for example one ending in .edu.ng), or add it later from your profile, and clients will see you're a confirmed student." : null,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,

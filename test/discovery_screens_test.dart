@@ -116,19 +116,19 @@ Job _job({String id = 'j1', String title = 'Reels for a salon', bool structured 
   brief: structured ? const {'deliverables': 'Three 30 second reels', 'quantity': 3, 'usageRights': 'organic'} : const {},
 );
 
-TalentCard _talent({String id = 't1', String name = 'Tobi Adeleke', bool isNew = false, bool saved = false, int done = 0, bool student = false}) => TalentCard(
+TalentCard _talent({String id = 't1', String name = 'Tobi Adeleke', bool isNew = false, bool saved = false, int done = 0, bool confirmed = false, String education = 'Student · UNILAG'}) => TalentCard(
   id: id,
   fullName: name,
   headline: 'Reels and shorts',
   verifiedSkills: [TalentSkill(skillKey: 'short-form-video', label: 'Short-form video editing', verifiedAt: DateTime.now().subtract(const Duration(days: 40)))],
   regionText: 'Yaba, Lagos, Nigeria',
-  educationText: 'Student · UNILAG',
+  educationText: education,
   completedJobs: done,
   newOnKingDomain: isNew,
   lastActive: 'today',
   identityVerified: true,
   saved: saved,
-  student: student,
+  studentConfirmed: confirmed,
 );
 
 class _Talents extends TalentsNotifier {
@@ -583,22 +583,32 @@ void main() {
       expect(find.textContaining('score'), findsNothing);
     });
 
-    dtest('a talent who signed up with a school email has a plain Student tag beside their name, others do not', (t) async {
-      await t.pumpWidget(_app(const Scaffold(body: BrowseTalentsScreen()), role: 'client', extra: [talentsProvider.overrideWith(() => _Talents([_talent(student: true), _talent(id: 't2', name: 'Ada Eze')]))]));
+    dtest('one plain education pill: Confirmed student when the school email is confirmed, Student when only declared', (t) async {
+      await t.pumpWidget(_app(const Scaffold(body: BrowseTalentsScreen()), role: 'client', extra: [talentsProvider.overrideWith(() => _Talents([_talent(confirmed: true, education: 'Confirmed student · UNILAG'), _talent(id: 't2', name: 'Ada Eze')]))]));
       await t.settle();
-      final tag = find.widgetWithText(StatusPill, 'Student');
+      final tag = find.widgetWithText(StatusPill, 'Confirmed student · UNILAG');
       expect(tag, findsOneWidget);
       expect(t.widget<StatusPill>(tag).tone, KdTone.plain, reason: 'not green (verified) and not gold (money)');
-      expect(find.ancestor(of: tag, matching: find.byType(NameWithStudentTag)), findsOneWidget, reason: 'beside the name');
-      expect(t.widget<NameWithStudentTag>(find.byType(NameWithStudentTag).first).name, 'Tobi Adeleke');
+      expect(find.widgetWithText(StatusPill, 'Student · UNILAG'), findsOneWidget);
+      expect(find.widgetWithText(StatusPill, 'Student'), findsNothing, reason: 'no separate tag beside the name');
     });
 
-    test('the Student flag is read from the card and defaults to off', () {
-      final base = {'id': 't', 'fullName': 'A', 'verifiedSkills': [], 'completedJobs': 0, 'lastActive': 'today'};
-      expect(TalentCard.fromJson({...base, 'student': true}).student, isTrue);
-      expect(TalentCard.fromJson(base).student, isFalse);
-      expect(TalentCard.fromJson({...base, 'student': true}).copyWith(saved: true).student, isTrue);
-      expect(AuthUser.fromJson({'id': 'u', 'email': 'a@b.ng', 'role': 'talent', 'fullName': 'A', 'student': true}).student, isTrue);
+    test('the education pill reads Confirmed student only when the server says so', () {
+      final base = {'id': 't', 'fullName': 'A', 'verifiedSkills': [], 'completedJobs': 0, 'lastActive': 'today', 'education': {'kind': 'student', 'school': 'UNILAG'}};
+      expect(TalentCard.fromJson({...base, 'studentConfirmed': true}).educationText, 'Confirmed student · UNILAG');
+      expect(TalentCard.fromJson({...base, 'studentConfirmed': true}).studentConfirmed, isTrue);
+      expect(TalentCard.fromJson(base).educationText, 'Student · UNILAG');
+      expect(TalentCard.fromJson({...base, 'education': {'kind': 'student'}, 'studentConfirmed': true}).educationText, 'Confirmed student');
+      expect(TalentCard.fromJson({...base, 'studentConfirmed': true}).copyWith(saved: true).studentConfirmed, isTrue);
+      expect(AuthUser.fromJson({'id': 'u', 'email': 'a@b.ng', 'role': 'talent', 'fullName': 'A', 'studentConfirmed': true}).studentConfirmed, isTrue);
+    });
+
+    test('the confirmed-students filter is sent and counted', () {
+      const f = TalentFilters(confirmedStudent: true);
+      expect(f.toQuery()['confirmedStudent'], 'true');
+      expect(f.activeCount, 1);
+      expect(const TalentFilters().toQuery().containsKey('confirmedStudent'), isFalse);
+      expect(f == const TalentFilters(), isFalse);
     });
 
     dtest('invited from a job: Invite opens a sheet with a note and sends it', (t) async {
@@ -693,6 +703,8 @@ void main() {
       await t.tapText('Graphic design');
       expect(find.text('Files you get'), findsOneWidget);
       expect(find.text('Editable project file included'), findsOneWidget);
+      expect(find.text('Confirmed students only'), findsOneWidget, reason: 'a client can ask for confirmed students only');
+      expect(find.textContaining('Only talents who confirmed a school email'), findsOneWidget);
     });
   });
 

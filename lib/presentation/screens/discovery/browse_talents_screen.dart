@@ -237,7 +237,7 @@ class TalentCardView extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                NameWithStudentTag(t.fullName, student: t.student),
+                Text(t.fullName, style: AppTextStyles.title),
                 Text(t.headline ?? t.lastActiveText, style: AppTextStyles.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),
@@ -314,6 +314,10 @@ class _TalentFilterSheetState extends State<_TalentFilterSheet> {
         group('Experience here', Row(children: [
           Expanded(child: Text('Has completed a job on ${AppBrand.name}', style: AppTextStyles.bodyMedium)),
           Switch(value: _f.hasCompleted, onChanged: (v) => setState(() => _f = _f.copyWith(hasCompleted: v)), activeTrackColor: AppColors.primary),
+        ])),
+        group('Students', Row(children: [
+          Expanded(child: Text('Confirmed students only', style: AppTextStyles.bodyMedium)),
+          Switch(value: _f.confirmedStudent, onChanged: (v) => setState(() => _f = _f.copyWith(confirmedStudent: v)), activeTrackColor: AppColors.primary),
         ])),
         const SizedBox(height: 18),
         KdButton(label: 'Show talents', onPressed: () => widget.onApply(_f)),

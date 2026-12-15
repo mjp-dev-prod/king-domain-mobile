@@ -84,6 +84,7 @@ class _RequestCard extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${r.skillLabel}: people for you', style: AppTextStyles.title),
+                if (r.confirmedStudentsOnly) Text('Confirmed students only', style: AppTextStyles.bodySmall),
                 Text(r.waiting ? 'Asked ${formatAgo(r.requestedAt)}. ${_promiseText(promise)}' : 'Sent ${r.sentAt == null ? '' : formatAgo(r.sentAt!)}', style: AppTextStyles.bodySmall),
               ]),
             ),
@@ -126,6 +127,7 @@ class _NewShortlistScreenState extends ConsumerState<NewShortlistScreen> {
   final _price = TextEditingController();
   final _note = TextEditingController();
   final _answers = BriefAnswers();
+  bool _studentsOnly = false;
   String? _error;
 
   // Milestones need their own editor, which belongs to posting a job: a shortlist asks for the other three shapes.
@@ -163,6 +165,7 @@ class _NewShortlistScreenState extends ConsumerState<NewShortlistScreen> {
         if (_type != JobType.hourly) 'price': double.parse(_price.text.trim()),
         'brief': brief,
         'note': _note.text.trim(),
+        'confirmedStudentsOnly': _studentsOnly,
       });
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -218,6 +221,12 @@ class _NewShortlistScreenState extends ConsumerState<NewShortlistScreen> {
                 if (_type != JobType.hourly) KdTextField(controller: _price, label: _type == JobType.monthly ? 'Budget for one month' : 'Budget', keyboardType: TextInputType.number),
                 const SizedBox(height: 12),
                 KdTextField(controller: _note, label: 'Anything else we should know (optional)', maxLines: 3),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: Text('Confirmed students only', style: AppTextStyles.bodyMedium)),
+                  Switch(value: _studentsOnly, onChanged: (v) => setState(() => _studentsOnly = v), activeTrackColor: AppColors.primary),
+                ]),
+                Text('Only talents who confirmed a school email. Fewer people may fit, so it can take longer.', style: AppTextStyles.hint),
                 if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: AppTextStyles.bodySmall.copyWith(color: AppColors.bad))],
                 const SizedBox(height: 14),
                 KdButton(label: 'Send request', busyLabel: 'Sending', onPressed: () => _send(spec)),

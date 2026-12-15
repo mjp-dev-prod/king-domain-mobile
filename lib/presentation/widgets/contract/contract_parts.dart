@@ -64,10 +64,7 @@ class ContractHeader extends StatelessWidget {
 
   /// A plain-English explanation of the title's term, behind a small "i" beside it.
   final Tip? tip;
-
-  /// A small tag beside the title (a talent profile's Student tag).
-  final Widget? titleTag;
-  const ContractHeader({super.key, required this.title, required this.sub, required this.pill, this.action, this.tip, this.titleTag});
+  const ContractHeader({super.key, required this.title, required this.sub, required this.pill, this.action, this.tip});
 
   @override
   Widget build(BuildContext context) {
@@ -94,13 +91,7 @@ class ContractHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        if (titleTag == null)
-          tip == null ? Text(title, style: AppTextStyles.h2) : TitleWithTip(title, tip!, style: AppTextStyles.h2)
-        else
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
-            tip == null ? Text(title, style: AppTextStyles.h2) : TitleWithTip(title, tip!, style: AppTextStyles.h2),
-            titleTag!,
-          ]),
+        tip == null ? Text(title, style: AppTextStyles.h2) : TitleWithTip(title, tip!, style: AppTextStyles.h2),
         const SizedBox(height: 2),
         Text(sub, style: AppTextStyles.bodySmall.copyWith(fontSize: 13)),
       ],

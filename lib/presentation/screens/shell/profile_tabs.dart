@@ -24,6 +24,8 @@ import '../packages/my_packages_screen.dart';
 import '../packages/package_browse_screen.dart';
 import '../packages/package_orders_screen.dart';
 import '../profile/settings_screen.dart';
+import '../profile/school_email_screen.dart';
+import '../../providers/identity_provider.dart';
 import '../profile/profile_photo_button.dart';
 import 'first_steps.dart';
 
@@ -125,9 +127,6 @@ List<Widget> _nextStep(BuildContext context, List<SetupStep>? steps) {
 
 /// Talent's profile tab (prototypes/palette-explorer.html, screen 04). Only
 /// real data: no "jobs done" or "earned" figures until the backend has them.
-/// Shown on a talent's own profile when they don't have the Student tag.
-const studentNote = 'Talents who sign up with a school email get a Student tag that clients can see.';
-
 class TalentProfileTab extends ConsumerWidget {
   const TalentProfileTab({super.key});
 
@@ -135,7 +134,7 @@ class TalentProfileTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(talentProfileProvider);
     final name = ref.watch(authProvider).user?.fullName ?? '';
-    final student = ref.watch(authProvider).user?.student ?? false;
+    final about = ref.watch(aboutYouProvider).valueOrNull;
 
     if (profileAsync.isLoading && !profileAsync.hasValue) {
       return ListView(
@@ -168,12 +167,23 @@ class TalentProfileTab extends ConsumerWidget {
             const SizedBox(height: 2),
             Text(p.headline, textAlign: TextAlign.center, style: AppTextStyles.bodySmall.copyWith(fontSize: 13.5)),
           ],
-          const SizedBox(height: 8),
-          // The same plain tag clients see; without it, one line on how it is earned (there is no way to add it later).
-          if (student)
-            const Center(child: StatusPill('Student'))
-          else
-            Text(studentNote, textAlign: TextAlign.center, style: AppTextStyles.bodySmall.copyWith(color: AppColors.text3)),
+          // The one education pill clients see ("Confirmed student · UNILAG"); without the confirmation, the way to get it.
+          if (about?.education != null) ...[
+            const SizedBox(height: 8),
+            Center(child: StatusPill(about!.education!.textFor(confirmed: about.studentConfirmed))),
+          ],
+          if (about?.schoolEmail != null && !about!.studentConfirmed) ...[
+            const SizedBox(height: 8),
+            Pressable(
+              onTap: () => _open(context, const SchoolEmailScreen()),
+              semanticLabel: "Confirm you're a student",
+              child: Text(
+                about.schoolEmail!.expired && about.schoolEmail!.educationIsStudent ? studentAgainNote : studentNote,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.primaryText),
+              ),
+            ),
+          ],
           if (verifiedSkills.isNotEmpty) ...[
             const SizedBox(height: 12),
             Wrap(
@@ -209,6 +219,7 @@ class TalentProfileTab extends ConsumerWidget {
                 onTap: () => _open(context, const PayoutAccountScreen()),
               ),
               ListRow(icon: Icons.badge_outlined, title: 'Profile', sub: 'Headline, bio, the work you do', onTap: () => _open(context, const ProfileBuilderScreen())),
+              ListRow(icon: Icons.school_outlined, title: 'Confirmed student', sub: schoolEmailStatus(about), onTap: () => _open(context, const SchoolEmailScreen())),
             ],
           ),
           const SizedBox(height: 12),

@@ -48,7 +48,7 @@ class ApplicantPanelCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        NameWithStudentTag(t.fullName, student: t.student),
+                        Text(t.fullName, style: AppTextStyles.title),
                         Text(t.headline ?? 'Applied ${formatAgo(app.createdAt)}', style: AppTextStyles.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     ),

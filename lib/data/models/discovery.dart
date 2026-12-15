@@ -332,8 +332,9 @@ class TalentCard {
   final bool identityVerified;
   final bool saved;
 
-  /// Signed up with a verified school email: clients see a plain Student tag. Only the yes/no; never the address.
-  final bool student;
+  /// Education is Student and a school email was confirmed in the last 12 months: the education pill reads
+  /// "Confirmed student". Only the yes/no; never the address.
+  final bool studentConfirmed;
 
   /// "within an hour" and so on: the median of real first replies, shown only after 3 conversations (D24).
   final String? responseTime;
@@ -351,13 +352,14 @@ class TalentCard {
     required this.lastActive,
     required this.identityVerified,
     required this.saved,
-    this.student = false,
+    this.studentConfirmed = false,
     this.responseTime,
   });
 
   factory TalentCard.fromJson(Map<String, dynamic> j) {
     final r = j['region'] as Map<String, dynamic>?;
     final e = j['education'] as Map<String, dynamic>?;
+    final confirmed = j['studentConfirmed'] as bool? ?? false;
     return TalentCard(
       id: j['id'] as String,
       fullName: j['fullName'] as String,
@@ -373,13 +375,13 @@ class TalentCard {
               r['state'],
               r['country'],
             ].where((p) => p != null && '$p'.isNotEmpty).join(', '),
-      educationText: e == null ? null : _educationText(e),
+      educationText: e == null ? (confirmed ? 'Confirmed student' : null) : _educationText(e, confirmed: confirmed),
       completedJobs: (j['completedJobs'] as num?)?.toInt() ?? 0,
       newOnKingDomain: j['newOnKingDomain'] as bool? ?? false,
       lastActive: j['lastActive'] as String? ?? 'earlier',
       identityVerified: j['identityVerified'] as bool? ?? false,
       saved: j['saved'] as bool? ?? false,
-      student: j['student'] as bool? ?? false,
+      studentConfirmed: confirmed,
       responseTime: (j['responseTime'] as Map?)?['label'] as String?,
     );
   }
@@ -404,14 +406,15 @@ class TalentCard {
     lastActive: lastActive,
     identityVerified: identityVerified,
     saved: saved ?? this.saved,
-    student: student,
+    studentConfirmed: studentConfirmed,
     responseTime: responseTime,
   );
 }
 
-String _educationText(Map<String, dynamic> e) {
+/// The one education pill: "Confirmed student · UNILAG" once the school email is confirmed, else what was declared.
+String _educationText(Map<String, dynamic> e, {bool confirmed = false}) {
   final kind = switch (e['kind']) {
-    'student' => 'Student',
+    'student' => confirmed ? 'Confirmed student' : 'Student',
     'graduate' => 'Graduate',
     'trained' => 'Trained',
     'selfTaught' => 'Self-taught',
@@ -526,12 +529,15 @@ class TalentFilters {
   final String? state;
   final String? education;
   final bool hasCompleted;
+  /// Only talents whose school email is confirmed (and whose education is Student).
+  final bool confirmedStudent;
   final String query;
   const TalentFilters({
     this.skill,
     this.state,
     this.education,
     this.hasCompleted = false,
+    this.confirmedStudent = false,
     this.query = '',
   });
 
@@ -540,12 +546,14 @@ class TalentFilters {
     Object? state = _k,
     Object? education = _k,
     bool? hasCompleted,
+    bool? confirmedStudent,
     String? query,
   }) => TalentFilters(
     skill: identical(skill, _k) ? this.skill : skill as String?,
     state: identical(state, _k) ? this.state : state as String?,
     education: identical(education, _k) ? this.education : education as String?,
     hasCompleted: hasCompleted ?? this.hasCompleted,
+    confirmedStudent: confirmedStudent ?? this.confirmedStudent,
     query: query ?? this.query,
   );
   static const _k = Object();
@@ -555,6 +563,7 @@ class TalentFilters {
       (state == null ? 0 : 1) +
       (education == null ? 0 : 1) +
       (hasCompleted ? 1 : 0) +
+      (confirmedStudent ? 1 : 0) +
       (query.trim().isEmpty ? 0 : 1);
 
   Map<String, String> toQuery({String? cursor}) => {
@@ -563,6 +572,7 @@ class TalentFilters {
     'state': ?state,
     'education': ?education,
     if (hasCompleted) 'hasCompleted': 'true',
+    if (confirmedStudent) 'confirmedStudent': 'true',
     if (query.trim().isNotEmpty) 'q': query.trim(),
     'cursor': ?cursor,
   };
@@ -574,9 +584,10 @@ class TalentFilters {
       other.state == state &&
       other.education == education &&
       other.hasCompleted == hasCompleted &&
+      other.confirmedStudent == confirmedStudent &&
       other.query == query;
   @override
-  int get hashCode => Object.hash(skill, state, education, hasCompleted, query);
+  int get hashCode => Object.hash(skill, state, education, hasCompleted, confirmedStudent, query);
 }
 
 // ── Job detail extras ────────────────────────────────────
@@ -712,6 +723,9 @@ class ShortlistRequestView {
   final DateTime requestedAt;
   final DateTime? sentAt;
   final List<ShortlistPick> picks;
+
+  /// The client asked for confirmed students only.
+  final bool confirmedStudentsOnly;
   const ShortlistRequestView({
     required this.id,
     required this.skillLabel,
@@ -719,6 +733,7 @@ class ShortlistRequestView {
     required this.requestedAt,
     required this.sentAt,
     required this.picks,
+    this.confirmedStudentsOnly = false,
   });
 
   factory ShortlistRequestView.fromJson(Map<String, dynamic> j) =>
@@ -728,6 +743,7 @@ class ShortlistRequestView {
         status: j['status'] as String,
         requestedAt: DateTime.parse(j['requestedAt'] as String),
         sentAt: _date(j['sentAt']),
+        confirmedStudentsOnly: j['confirmedStudentsOnly'] as bool? ?? false,
         picks: [
           for (final p in _maps(j['shortlist']))
             ShortlistPick(

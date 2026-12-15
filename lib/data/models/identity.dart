@@ -69,7 +69,11 @@ class EducationLine {
       EducationLine(kind: parseEducationKind(j['kind'] as String?) ?? EducationKind.selfTaught, school: j['school'] as String?, detail: j['detail'] as String?);
 
   /// "Student · UNILAG · 2026/27", "Self-taught".
-  String get text => [kind.label, school, detail].where((p) => p != null && p.isNotEmpty).join(' · ');
+  String get text => textFor();
+
+  /// The same line, reading "Confirmed student" once the school email is confirmed.
+  String textFor({bool confirmed = false}) =>
+      [kind == EducationKind.student && confirmed ? 'Confirmed student' : kind.label, school, detail].where((p) => p != null && p.isNotEmpty).join(' · ');
 }
 
 class GuardianInfo {
@@ -131,4 +135,29 @@ class IdentitySummary {
       guardian: j['guardian'] == null ? null : GuardianInfo.fromJson(j['guardian'] as Map<String, dynamic>),
     );
   }
+}
+
+/// The talent's own school email and where it stands (GET /users/me `schoolEmail`). Only the talent ever sees the
+/// address; clients get one yes/no (`studentConfirmed`).
+class SchoolEmailState {
+  final String? address;
+  final DateTime? confirmedAt;
+
+  /// When the confirmation runs out: 12 months after it was confirmed.
+  final DateTime? expiresAt;
+  final bool expired;
+
+  /// An address waiting for its 6-digit code.
+  final String? pending;
+  final bool educationIsStudent;
+  const SchoolEmailState({this.address, this.confirmedAt, this.expiresAt, this.expired = false, this.pending, this.educationIsStudent = false});
+
+  factory SchoolEmailState.fromJson(Map<String, dynamic> j) => SchoolEmailState(
+    address: j['address'] as String?,
+    confirmedAt: DateTime.tryParse(j['confirmedAt'] as String? ?? ''),
+    expiresAt: DateTime.tryParse(j['expiresAt'] as String? ?? ''),
+    expired: j['expired'] as bool? ?? false,
+    pending: j['pending'] as String?,
+    educationIsStudent: j['educationIsStudent'] as bool? ?? false,
+  );
 }
