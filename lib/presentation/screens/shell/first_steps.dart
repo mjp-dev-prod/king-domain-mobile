@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_brand.dart';
+import '../../../core/constants/job_lifecycles.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -259,8 +260,8 @@ List<SetupStep>? clientSetupSteps(List<Job> mine) {
           : sentBack
               ? 'It was sent back with what to change. Change it and it goes for another look.'
               : reading
-                  ? 'Nobody sees it until someone on the team has read it. We tell you here and by email.'
-                  : 'To keep scams off the app, a new client\'s first post is read before it goes live.',
+                  ? 'Nobody sees it until someone on the team has read it, $firstPostReadTime. We tell you here and by email.'
+                  : 'To keep scams off the app, a new client\'s first post is read before it goes live, $firstPostReadTime.',
       action: '',
     ),
     SetupStep(

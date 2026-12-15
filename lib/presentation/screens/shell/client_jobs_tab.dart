@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/job_lifecycles.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/formatting/currency.dart';
@@ -121,7 +122,7 @@ class ClientJobsTab extends ConsumerWidget {
                 context,
                 builder: (sheet) => KdSheetBody(
                   title: 'A person is reading it',
-                  lead: "A new client's first post is read by a person before it goes live, to keep talents safe. You will be told here and by email as soon as it is live.",
+                  lead: "A new client's first post is read by a person before it goes live, to keep talents safe. That is $firstPostReadTime. You will be told here and by email as soon as it is live.",
                   children: [const SizedBox(height: 14), KdButton(label: 'Got it', onPressed: () => Navigator.of(sheet).pop())],
                 ),
               )
@@ -138,7 +139,7 @@ class ClientJobsTab extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(held ? 'Not live yet. Nobody can see it until a person has read it.' : 'Sent back. Change it and it goes for another look.', style: AppTextStyles.bodySmall),
+            Text(held ? 'Not live yet. Nobody can see it until a person has read it, $firstPostReadTime.' : 'Sent back. Change it and it goes for another look.', style: AppTextStyles.bodySmall),
             if (!held) ...[const SizedBox(height: 10), Text('Change it', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.primaryText))],
           ],
         ),

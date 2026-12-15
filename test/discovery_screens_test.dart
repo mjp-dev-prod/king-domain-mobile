@@ -729,6 +729,7 @@ void main() {
         'projectFile': true,
       }, reason: 'the fixed term is not sent: the server writes it');
       expect(find.text('A person is reading it first'), findsOneWidget, reason: 'a first post is held (D17), and the screen says so');
+      expect(find.textContaining('usually within 4 hours'), findsOneWidget, reason: 'the client is told how soon a held first post is usually read');
       expect(confirmations, 1, reason: 'the Post tab is told, so leaving the confirmation starts a fresh post');
     });
 

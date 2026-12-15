@@ -1,4 +1,5 @@
 import '../../../core/constants/glossary.dart';
+import '../../../core/constants/job_lifecycles.dart';
 import '../../widgets/kit/info_tip.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -610,8 +611,8 @@ class _PostJobFlowState extends ConsumerState<PostJobFlow> {
   }
 }
 
-/// The end of the flow: where the job went, what happens next, and what to do meanwhile. Never a dead end. No time is
-/// promised for the read: how long it takes is not decided.
+/// The end of the flow: where the job went, what happens next, and what to do meanwhile. Never a dead end. A held post
+/// says how soon it is usually read ([firstPostReadTime]).
 class _Done extends StatelessWidget {
   final bool held;
   final String? note;
@@ -632,7 +633,7 @@ class _Done extends StatelessWidget {
                     tone: KdTone.warn,
                     icon: Icons.hourglass_top_rounded,
                     title: 'A person is reading it first',
-                    body: 'A new client\'s first post is read by a person before it goes live, to keep talents safe. You will be told here and by email as soon as it is live, or what to change.',
+                    body: 'A new client\'s first post is read by a person before it goes live, to keep talents safe. That is $firstPostReadTime. You will be told here and by email as soon as it is live, or what to change.',
                     footnote: note,
                   )
                 : const NoticeCard(
