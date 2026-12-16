@@ -136,7 +136,7 @@ class _CredentialCard extends StatelessWidget {
         if (c.revoked && c.revokedReason != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Revoked: ${c.revokedReason}', style: AppTextStyles.hint)),
         if (c.url != null && !c.revoked) ...[
           const SizedBox(height: 10),
-          KdButton.secondary(label: 'Open the credential', icon: Icons.open_in_new_rounded, height: AppDimensions.buttonHeightSm, onPressed: () => launchUrl(Uri.parse('${c.url}/json'), mode: LaunchMode.externalApplication)),
+          KdButton.secondary(label: 'Open the credential', icon: Icons.open_in_new_rounded, height: AppDimensions.buttonHeightSm, onPressed: () => launchUrl(Uri.parse('${c.url}/view'), mode: LaunchMode.externalApplication)),
         ],
       ]),
     );
